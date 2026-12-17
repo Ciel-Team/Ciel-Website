@@ -1,0 +1,17 @@
+# Search engines and AI answer engines are welcome to crawl and cite ciel.party.
+User-agent: Googlebot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: https://ciel.party/sitemap.xml

@@ -1,0 +1,212 @@
+// ciel.party: the site, and the landing for every link Ciel shares.
+//
+// A shared link (party invite, song, album, playlist, artist) uses YouTube
+// Music's paths on this host. With the app installed, Android App Links open it
+// before the browser ever asks for the page (see /.well-known/assetlinks.json).
+// A browser only gets here when the app is missing or not yet verified: on
+// Android the page asks the app to open the link once more and falls back to the
+// home page; everywhere else it goes straight to the home page.
+const PACKAGE = "app.ciel.haze";
+const LINK = /^\/(invite\/[A-Za-z0-9]{6}|watch|playlist|browse\/[^/]+|channel\/[^/]+|open(\/.*)?|pair)$/;
+
+function assetLinks(env) {
+  const prints = (env.ANDROID_CERT_SHA256 || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const body = prints.length
+    ? [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: PACKAGE, sha256_cert_fingerprints: prints } }]
+    : [];
+  return new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
+}
+
+function handOff(url) {
+  const home = new URL("/", url).toString();
+  const intent = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(home)};end`;
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Opening Ciel…</title>
+<meta name="robots" content="noindex"><style>body{background:#000;color:#fff;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0}</style>
+<p>Opening Ciel…</p>
+<script>
+const home=${JSON.stringify(home)};
+if(/Android/i.test(navigator.userAgent)){location.replace(${JSON.stringify(intent)});setTimeout(()=>location.replace(home),1500);}
+else location.replace(home);
+</script><noscript><meta http-equiv="refresh" content="0;url=/"></noscript>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
+// Search art (YouTube Music) and singles' own playlists, for the suggestions and /play.
+const COVER = /^https:\/\/(yt3|lh3)\.googleusercontent\.com\/[\w-]+=w\d+-h\d+/;
+const ALBUM = /^MPREb_[\w-]+$/;
+const SINGLE_LIST = /^OLAK5uy_[\w-]+$/;
+
+// The first value pick() returns anywhere inside o.
+function find(o, pick) {
+  let found = null;
+  const walk = (x) => {
+    if (found || !x || typeof x !== "object") return;
+    found = pick(x) || null;
+    if (!found) for (const v of Array.isArray(x) ? x : Object.values(x)) walk(v);
+  };
+  walk(o);
+  return found;
+}
+// A single's own playlist (OLAK5uy_…), from its play button; a song's album (MPREb_…), from its "Go to album" menu.
+const singleList = (r) => find(r, (o) => (SINGLE_LIST.test(o.watchPlaylistEndpoint?.playlistId || "") ? o.watchPlaylistEndpoint.playlistId : null));
+const songAlbum = (r) => find(r, (o) => (ALBUM.test(o.browseEndpoint?.browseId || "") ? o.browseEndpoint.browseId : null));
+
+// The homepage cover field: Apple Music's public US "Top Songs" chart (top 20, refreshed daily; the page shows a random 9), cut to safe fields.
+const ARTWORK = /^https:\/\/is\d-ssl\.mzstatic\.com\/image\/thumb\/[\w/.-]+\/100x100bb\.jpg$/;
+
+export function parseTopSongs(feed, limit = 20) {
+  return (feed?.feed?.results || [])
+    .filter((r) => typeof r?.name === "string" && typeof r.artistName === "string" && ARTWORK.test(r.artworkUrl100 || ""))
+    .slice(0, limit)
+    .map((r) => ({ title: r.name.slice(0, 200), artist: r.artistName.slice(0, 200), art: r.artworkUrl100.replace(/100x100bb\.jpg$/, "600x600bb.jpg") }));
+}
+
+async function topSongs(request, ctx) {
+  const key = new Request(new URL("/api/top-songs", request.url));
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const feed = await fetch("https://rss.marketingtools.apple.com/api/v2/us/music/most-played/25/songs.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const items = parseTopSongs(feed);
+  if (!items.length) return new Response("[]", { status: 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const res = new Response(JSON.stringify(items), { headers: { "content-type": "application/json", "cache-control": "public, max-age=21600" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+// Homepage search suggestions (the form itself submits to web.ciel.party/search).
+const VIDEO = /^[\w-]{11}$/;
+const PLAYLIST = /^VL[\w-]+$/;
+const KINDS = { Song: "song", Album: "album", Single: "album", EP: "album", Playlist: "playlist" };
+const NOISE = /^(\d+:\d+(:\d+)?|\d{4}|.*\bviews?|.*\bplays?)$/;
+
+// Songs, albums and playlists from a YouTube Music search, cut to safe fields. Episodes, videos and artists are left
+// out; art is optional. The page links them like the covers: /watch?v=, /album/MPREb_…, /playlist/VL….
+export function parseSuggestions(data, limit = 6) {
+  const out = [];
+  const text = (col) => (col?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || []).map((x) => x.text).join("");
+  const walk = (o) => {
+    if (out.length >= limit || !o || typeof o !== "object") return;
+    const r = o.musicResponsiveListItemRenderer;
+    if (r) {
+      const title = text(r.flexColumns?.[0]);
+      const [label, ...rest] = text(r.flexColumns?.[1]).split(" • ");
+      const kind = KINDS[label];
+      const id = kind === "song" ? r.playlistItemData?.videoId : r.navigationEndpoint?.browseEndpoint?.browseId;
+      const ok = kind === "song" ? VIDEO.test(id || "") : kind === "album" ? ALBUM.test(id || "") : PLAYLIST.test(id || "");
+      const art = r.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.at(-1)?.url || "";
+      if (kind && ok && title) {
+        const play = label === "Single" ? singleList(r) : null;
+        const album = kind === "song" ? songAlbum(r) : null;
+        out.push({ kind, id, title, sub: [label, ...rest.filter((x) => !NOISE.test(x.trim()))].join(" · "), art: COVER.test(art) ? art.replace(/=w\d+-h\d+/, "=w120-h120") : null, ...(play && { play }), ...(album && { album }) });
+      }
+      return;
+    }
+    for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x);
+  };
+  walk(data);
+  return out;
+}
+
+async function ytSearch(q) {
+  const yt = await fetch("https://music.youtube.com/youtubei/v1/search?prettyPrint=false", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://music.youtube.com" },
+    body: JSON.stringify({ context: { client: { clientName: "WEB_REMIX", clientVersion: "1.20251201.01.00", hl: "en", gl: "US" } }, query: q }),
+  });
+  return yt.ok ? yt.json() : null;
+}
+
+// Search-as-you-type for the homepage: the top 6 songs, albums and playlists, cached an hour per query.
+async function suggest(request, url, ctx) {
+  const q = (url.searchParams.get("q") || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
+  const json = (body, cache) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": cache } });
+  if (q.length < 2) return json([], "no-store");
+  const key = new Request(`${url.origin}/api/suggest?v=3&q=${encodeURIComponent(q)}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  let items = [];
+  try { items = parseSuggestions(await ytSearch(q)); } catch {}
+  if (!items.length) return json([], "no-store");
+  const res = json(items, "public, max-age=3600");
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+// The first track of a watch queue (YouTube Music "next" for a playlist).
+export function parseFirstTrack(data) {
+  let id = null;
+  const walk = (o) => {
+    if (id || !o || typeof o !== "object") return;
+    const v = o.playlistPanelVideoRenderer?.videoId;
+    if (VIDEO.test(v || "")) { id = v; return; }
+    for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x);
+  };
+  walk(data);
+  return id;
+}
+
+// shortcut: the live web.ciel.party has no /watch page yet ("Page not found"), so songs open their album page.
+// Set true once web.ciel.party is deployed with /watch, and every song link opens the song itself.
+const SONG_PAGES = false;
+
+// /play opens one song on Ciel Web, from ?v=<videoId>, ?list=OLAK5uy_… (a single's first track) or ?q=title artist
+// (the top song result, for chart covers); &album=MPREb_… is the song's album when the page knows it. Falls back
+// to the album page, then a Ciel Web search.
+async function play(url, ctx) {
+  const arg = (k) => url.searchParams.get(k) || "";
+  const v = arg("v"), list = arg("list"), album = arg("album");
+  const q = arg("q").trim().replace(/\s+/g, " ").slice(0, 200);
+  const go = (path) => Response.redirect(`https://web.ciel.party${path}`, 302);
+  const albumPage = ALBUM.test(album) ? `/album/${album}` : null;
+  const fallback = albumPage || (q ? `/search?q=${encodeURIComponent(q)}` : "/");
+  if (SONG_PAGES && VIDEO.test(v)) return go(`/watch?v=${v}`);
+  if (albumPage && !(SONG_PAGES && SINGLE_LIST.test(list))) return go(albumPage);
+  const single = SONG_PAGES && SINGLE_LIST.test(list);
+  if (!single && !q) return go(fallback);
+  const key = new Request(single ? `${url.origin}/play?songs=1&list=${list}` : `${url.origin}/play?songs=${+SONG_PAGES}&q=${encodeURIComponent(q.toLowerCase())}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  let path = null;
+  try {
+    if (single) {
+      const yt = await fetch("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://music.youtube.com" },
+        body: JSON.stringify({ context: { client: { clientName: "WEB_REMIX", clientVersion: "1.20251201.01.00", hl: "en", gl: "US" } }, playlistId: list }),
+      });
+      const id = yt.ok ? parseFirstTrack(await yt.json()) : null;
+      if (id) path = `/watch?v=${id}`;
+    } else {
+      const song = parseSuggestions(await ytSearch(q), 20).find((i) => i.kind === "song");
+      if (song) path = SONG_PAGES ? `/watch?v=${song.id}` : song.album ? `/album/${song.album}` : null;
+    }
+  } catch {}
+  if (!path) return go(fallback);
+  const res = new Response(null, { status: 302, headers: { location: `https://web.ciel.party${path}`, "cache-control": "public, max-age=86400" } });
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    let path = url.pathname;
+    while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+    if (path === "/.well-known/assetlinks.json") return assetLinks(env);
+    if (path === "/api/top-songs") return topSongs(request, ctx);
+    if (path === "/api/suggest") return suggest(request, url, ctx);
+    if (path === "/play") return play(url, ctx);
+    if (LINK.test(path)) return handOff(url);
+    let destination = null;
+    if (path === "/download") destination = "https://github.com/diimhaze/ciel/releases/latest";
+    else if (path === "/web-player") destination = "https://web.ciel.party/";
+    else if (path === "/extension") destination = new URL("/app.html", url).toString();
+    else if (path.startsWith("/downloads/")) destination = "https://web.ciel.party/extension";
+    if (destination) {
+      const target = new URL(destination);
+      target.search = url.search;
+      return Response.redirect(target.toString(), 302);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

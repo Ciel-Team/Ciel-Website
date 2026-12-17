@@ -1,0 +1,435 @@
+# Ciel
+
+> Ciel is a free, open-source music player made by Haze for Android phones, Android TV, the web and desktop (Windows, macOS and Linux). Ciel is licensed under GPL-3.0. Ciel Web, the browser version, runs at https://web.ciel.party.
+
+Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where supported), Replay and listening history. In Ciel Web, playback, YouTube Music sign-in, Spotify and Discord need the free Ciel browser extension for Chromium-based browsers or Firefox; add-ons and lyrics work without it.
+
+## Pages
+
+- [Home](https://ciel.party/): what Ciel is, the device-aware download and common questions
+- [Docs](https://ciel.party/docs/): supported platforms, Android and Android TV builds, Ciel Web and Electron desktop installers
+- [Add-on docs](https://ciel.party/addon-docs/): building and packaging the Ciel browser extension (WXT, Manifest V3, Chromium and Firefox)
+- [Releases](https://ciel.party/releases/): every published Ciel release and its files, from GitHub Releases
+- [Privacy](https://ciel.party/privacy/): what the Ciel website, apps and extension store and send
+- [Terms](https://ciel.party/terms/): terms for the Ciel apps, Ciel Web, the extension and this website
+- [License](https://ciel.party/license/): GPL-3.0
+
+## Links
+
+- [Ciel Web](https://web.ciel.party): the Ciel player in a browser
+- [Source code](https://github.com/diimhaze/ciel): GitHub repository, issues and build instructions
+- [Latest release](https://github.com/diimhaze/ciel/releases/latest): download installers
+- [Ko-fi](https://ko-fi.com/diimhaze): support Haze
+
+## Optional
+
+- [Full text](https://ciel.party/llms-full.txt): this file plus the main content of every page, as Markdown
+
+- [Top songs API](https://ciel.party/api/top-songs): JSON list of the 20 most-played songs in the US from Apple Music's public chart (title, artist, art), cached for 6 hours
+- [Song suggestions API](https://ciel.party/api/suggest?q=radiohead): JSON list of the top 6 songs, albums and playlists for a query (kind, id, title, sub, art); open songs at https://ciel.party/play?v={id}, albums at https://web.ciel.party/album/{id} and playlists at https://web.ciel.party/playlist/{id}
+
+---
+
+# Ciel — Free, Open-Source Music Player for Android and Web
+
+Source: https://ciel.party/
+
+A listening space by Haze
+
+## Music, in your element.
+
+Ciel is an open-source music player for Android, Android TV, the web and desktop. Thoughtful playback tools, a space that feels like yours, and no noise between you and the music.
+
+On Ciel Web
+
+### Press play on something new.
+
+Made for listening
+
+### Less clutter. More music.
+
+#### Across your screens
+
+Keep your listening close on Android, Android TV, the web and desktop, with a shared Ciel identity.
+
+#### Shape the sound
+
+Audio Lab brings together equalizer, spatial audio, 8D and reverb controls where supported.
+
+#### Your listening story
+
+Replay and listening history help you revisit the tracks, artists and albums that made your days.
+
+#### Open by design
+
+Free and open source under GPL-3.0. Read the code, build it yourself, or help make it better.
+
+Your browser, connected
+
+### More than a player tab.
+
+The Ciel browser extension connects the web player to browser playback and companion features. Build and package Chromium and Firefox targets from the public repository.
+
+The Ciel mark
+
+### A little signal. A lot of space.
+
+One clear identity across the homepage, app icons, site metadata and social sharing.
+
+### Questions? Answers.
+
+#### About Ciel
+
+##### What is Ciel?
+
+Ciel is a free, open-source music player made by Haze for Android phones, Android TV, the web and desktop (Windows, macOS and Linux). Ciel includes Audio Lab, with equalizer, spatial audio, 8D and reverb controls where supported, plus Replay and listening history. The source code is public on GitHub.
+
+##### Is Ciel free?
+
+Yes. Ciel costs nothing to download or use. The full source code is published on GitHub under the GNU General Public License version 3 (GPL-3.0), which lets anyone study, share and modify Ciel. People who want to support development can donate to Haze through Ko-fi.
+
+#### Get Ciel
+
+##### How do I download Ciel?
+
+Use the Download button at the top of this page. The button detects Android, Windows, macOS or Linux and links to the matching installer from the latest GitHub release. When no installer exists for your device yet, the button opens the latest GitHub release page so you can pick a file yourself.
+
+##### Which devices does Ciel support?
+
+Ciel runs on Android phones, Android TV, the web and desktop computers with Windows, macOS or Linux. Ciel Web works in Chromium-based browsers and Firefox on desktop, with the free Ciel browser extension for playback. Every platform shares one Ciel identity, so your listening stays close from your phone to the big screen.
+
+#### Ciel Web
+
+##### Can I use Ciel in a web browser?
+
+Yes. Ciel Web is the browser version of Ciel and runs at web.ciel.party on desktop. Playback, YouTube Music sign-in, Spotify and Discord features need the free Ciel browser extension for Chromium-based browsers or Firefox. Add-ons and lyrics work in Ciel Web without the extension.
+
+##### What does the Ciel browser extension do?
+
+The Ciel browser extension connects Ciel Web to browser playback and companion features such as YouTube Music sign-in, Spotify and Discord. The extension is free and open source, and it is made for Chromium-based browsers and Firefox. Anyone can build and package both targets from the public Ciel repository on GitHub.
+
+#### Privacy and safety
+
+##### Is Ciel safe to use?
+
+Ciel is open source, so anyone can read and audit the code on GitHub. Playback history, settings and other app data stay on your device unless you choose a feature that needs a connected service. Ciel account session tokens are stored as SHA-256 hashes. Download Ciel only from its official GitHub releases.
+
+##### Which AI models does Ciel use?
+
+Ciel uses small, optional open models that run on your device: all-MiniLM-L6-v2 to rank Studio results, Real-ESRGAN to sharpen low-resolution artwork, Beat This! for Automix beat tracking, and a stem-separation model for Karaoke. Each file downloads from Ciel's GitHub releases when you first enable its feature. Your music is not uploaded for inference.
+
+Read the privacy policy →
+
+Get Ciel
+
+### Find the build for your device.
+
+We’ll check GitHub Releases and choose a matching installer when one is published.
+
+Checking published releases…
+
+Support independent software
+
+### Made by Haze and contributors. Shared with everyone.
+
+Star the repository, support Haze on Ko-fi, or join the contributors and help shape what comes next.
+
+---
+
+# Ciel Docs — Install and Build Ciel on Every Platform
+
+Source: https://ciel.party/docs/
+
+Documentation
+
+## Get to know Ciel.
+
+Start listening, set up your devices, and find the build and configuration notes for the Ciel project.
+
+### Where Ciel runs
+
+Ciel is developed for Android phones, Android TV, the web, browser extension environments and desktop packages built with Electron. Feature availability can differ between targets; consult the integration and parity notes in the repository for the current matrix.
+
+### Android
+
+Use the device-aware download button on the homepage to look for an Android APK in the published releases. The download helper filters for Android APK files and excludes Android TV packages. If there is no matching package yet, use the general Releases page to inspect what has actually been published.
+
+For local builds, the project documents JDK 21 and Android SDK 37. From the repository root, build a debug phone package with:
+
+Run the matching unit tests with ./gradlew :app:testProdDebugUnitTest.
+
+### Android TV
+
+Android TV has a separate app target and application ID. Build the debug target with:
+
+TV's release signing and package details are covered in the repository's build and configuration guide.
+
+### Web and desktop
+
+Open the web player at web.ciel.party ↗. The web workspace uses Node 22+ and pnpm. From the repository's web/ directory:
+
+For an Electron app and installer, run pnpm --filter @ciel/desktop build:app and pnpm --filter @ciel/desktop dist from web/.
+
+### Browser extension
+
+The companion extension is built with WXT and Manifest V3 for Chromium-based browsers and Firefox. See the Add-on documentation for build, package and installation steps.
+
+### Source, license and help
+
+Ciel's source, issue tracker, build instructions and project notes live in the Ciel GitHub repository ↗. Ciel is licensed under GNU GPL version 3.
+
+---
+
+# Ciel Browser Extension Docs — Build, Package, Connect
+
+Source: https://ciel.party/addon-docs/
+
+Developer guide
+
+## Build with Ciel.
+
+The companion browser extension is an open part of the Ciel web workspace. This guide explains its targets, local build flow and the boundaries of the current add-on authentication configuration.
+
+### The Ciel browser extension
+
+Ciel's browser companion is a Manifest V3 extension built with WXT. The web workspace contains four relevant packages: app/ for the player site, extension/ for browser targets, shared/ for the page-to-extension bridge, and desktop/ for the Electron app.
+
+Chromium targets include Chrome, Edge and Brave. Firefox is built as a separate target. The extension is designed to connect to the Ciel web player and uses a direct bridge on Chromium; Firefox uses a content-script page relay.
+
+### Requirements
+
+- Node.js 22 or newer.
+
+- pnpm 12.29.0 through Corepack.
+
+- A checkout of the public Ciel repository ↗.
+
+### Build and test
+
+From the repository's web/ directory, install dependencies and build both browser targets:
+
+For a local Chromium build, load web/extension/.output/chrome-mv3 through chrome://extensions with Developer mode enabled. For Firefox, open about:debugging#/runtime/this-firefox and load web/extension/.output/firefox-mv3/manifest.json as a temporary add-on.
+
+### Package extension downloads
+
+Run the packaging script from web/:
+
+This builds both browser targets and publishes the packaged extension files into web/app/public/downloads/. The site can compare the generated extension manifest with the installed version and offer an update when a newer package is available.
+
+Build-time URL overrides are available through VITE_EXTENSION_CHROME_URL, VITE_EXTENSION_FIREFOX_URL and VITE_EXTENSION_MANIFEST_URL. The project documents these in web/README.md.
+
+### The shared bridge
+
+The page-to-extension contract is maintained in web/shared/ and consumed by both the web app and extension. Keep the bridge contract as the shared source of truth rather than introducing one-off messages in the UI. Browser-specific transport differences should stay inside the extension adapter.
+
+### Third-party source add-on authentication
+
+Ciel's source-add-on authentication endpoint is deployment-specific. The project exposes configuration points such as ADDON_AUTH_SERVER and CIEL_ADDON_AUTH_URL; they must be configured only with a service controlled by the operator. There is no public hosted Ciel authentication endpoint or stable public verifier download linked from this site.
+
+### Security notes
+
+- Request only the browser permissions your feature requires.
+
+- Use HTTPS for remote service endpoints and validate every response before passing it to the player.
+
+- Never place OAuth client secrets, signing keys, service tokens or private API keys in extension source or browser-visible configuration.
+
+- Keep media and account tokens out of URLs and logs.
+
+- Document the data your extension sends to third-party services and give users a clear choice before enabling optional integrations.
+
+For implementation details and changes to the extension contract, use the Ciel repository ↗.
+
+---
+
+# Ciel Releases — Download the Latest Ciel App Builds
+
+Source: https://ciel.party/releases/
+
+Downloads and changelogs
+
+## Ciel releases.
+
+The release feed is loaded from the public Ciel GitHub repository. App packages and model resources are listed exactly as published by the project.
+
+Device-aware download
+
+### Looking for your device.
+
+Checking the release feed…
+
+Loading public releases…
+
+---
+
+# Privacy Policy — How the Ciel Music Player Handles Data
+
+Source: https://ciel.party/privacy/
+
+Privacy
+
+## Privacy policy.
+
+What the Ciel website and apps store, what they send to connected services, and what reaches services operated for Ciel.
+
+Last updated: December 16, 2026
+
+### At a glance
+
+Ciel is a free, open-source music player for Android, Android TV, web and desktop. It is an independent client that connects to music and other services you choose to use. Ciel does not host or own the music, artwork or lyrics you access through those services.
+
+Playback history, settings and other app data are stored locally unless a feature you choose needs to send information to a connected provider or a Ciel service. This website does not embed advertising pixels or an analytics SDK.
+
+### What the apps store on your device
+
+Depending on the platform and features you use, Ciel may store playback history and Replay statistics, settings and customization preferences, search and queue state, local playlists, downloaded files, cached artwork or audio, and sign-in information needed to connect to services you authorize.
+
+Local data stays on your device unless you export it, enable a sync or backup feature, join a shared listening session, or use a feature that connects to an outside service. Device backup features offered by your operating system may also include app data according to your own device settings.
+
+### What reaches Ciel-operated services
+
+#### Ciel accounts
+
+When account services are enabled and you sign in, the account server processes the identity information supplied by your chosen sign-in provider, session information, and the customization profile you choose to sync. Session tokens are stored by the server as SHA-256 hashes rather than in plaintext. The account API provides session logout, logout-all and account deletion routes. Account availability depends on the operator's deployment configuration.
+
+#### Listen Together
+
+When you create or join a shared listening party, the party service receives the member identifier, device identifier, display name and optional avatar, as well as the shared queue and playback state needed to keep members in sync. Party state is held in service memory while the session is active and is removed when the party expires. Other participants can see the profile details and music information shared in that party.
+
+#### Service logs
+
+Like other internet services, a server or hosting provider may process connection metadata such as IP address, request time, user agent and error information to deliver, secure and maintain the service. Hosting and operational log retention depends on the service operator and its provider.
+
+### Services you connect to
+
+Ciel connects directly to third-party services when you use features that depend on them. Examples may include YouTube or YouTube Music for music search and playback, Google for sign-in or backup, Spotify for optional library integrations, Apple Music/iTunes catalogues for artwork lookup, and lyric or listening-history providers you enable. The exact providers depend on platform, settings and the feature.
+
+Those providers receive your IP address and the information required to answer the request. Their own terms and privacy policies govern that processing. Ciel does not control third-party services and cannot guarantee their availability or data practices.
+
+### Optional on-device AI models
+
+Optional model files may be downloaded from the project's public GitHub releases when you first enable a feature that uses them. The models are used on-device for functions such as text matching, artwork enhancement, Automix or Karaoke. Model inference is designed to run locally; your prompts, playback and media are not uploaded to GitHub as part of local inference. GitHub receives the normal request metadata associated with downloading a release asset.
+
+### This website
+
+The Ciel homepage is a static website. It does not contain an account registration form, advertising network or analytics tracker. Its device-aware download helper checks the public GitHub Releases API from your browser to find an installer matching your device. GitHub receives that API request and the subsequent asset download request.
+
+The site uses system font stacks and does not need a remote font service.
+
+### Your choices and controls
+
+- Use privacy and integration settings in Ciel to turn optional features and providers off.
+
+- Do not sign in or join shared sessions if you do not want to send profile information to those services.
+
+- Use the app's export and account controls where available to export, delete or disconnect data.
+
+- For Ciel account data, use the in-app account deletion option when provided by the deployed service, or contact the project through its public repository.
+
+- Review the policies of the external services you connect.
+
+### Changes and contact
+
+This policy may change as Ciel's features and service deployments change. The date above indicates the current version. For privacy questions or requests, open an issue in the Ciel repository issue tracker ↗.
+
+---
+
+# Terms of Service for Ciel, the Open-Source Music Player
+
+Source: https://ciel.party/terms/
+
+Legal
+
+## Terms of service.
+
+The terms for using Ciel, its companion extension, optional services and this website.
+
+Last updated: December 16, 2026
+
+These terms apply when you use the Ciel applications for Android and Android TV, the Ciel web player, desktop builds, browser extension, optional services operated for Ciel, and this website (together, “Ciel”). By using Ciel, you agree to these terms. If you do not agree, do not use Ciel.
+
+### 1. What Ciel is
+
+Ciel is a free, open-source music player and companion software. It is an independent client that connects to services that make music available and can work with local files and sources you add. Ciel does not host, upload, sell or own the music, videos, artwork or lyrics accessed through external services.
+
+Ciel's source code is licensed under the GNU General Public License version 3 (GPLv3). Nothing in these terms limits the rights that licence gives you over the code. These terms govern use of the apps, services and website.
+
+### 2. Independent project and no endorsement
+
+Ciel is not affiliated with, endorsed by, sponsored by or connected to YouTube, YouTube Music, Google, Spotify, Apple or any other company or service that the software may integrate with or mention. Product names, logos and brands belong to their respective owners and are used only to identify compatible services. Use of a service through Ciel does not imply its endorsement.
+
+### 3. Third-party services and accounts
+
+Ciel can connect to services operated by other companies. When you use those services through Ciel:
+
+- Your use remains subject to each provider's terms and privacy policies. You are responsible for ensuring that your use complies with them.
+
+- Third-party services may limit or stop access, change interfaces or stop working with Ciel at any time.
+
+- Ciel does not control or accept responsibility for third-party content, availability, accuracy, security or practices.
+
+- You are responsible for keeping your sign-in details secure and for actions taken through accounts you connect.
+
+### 4. Music, downloads and copyright
+
+Music, videos, artwork, lyrics and other media accessed through Ciel belong to their respective artists, creators, labels, publishers and rights holders. Ciel does not grant you rights to that content.
+
+Use streaming, caching, downloading and local playback only where permitted by applicable law and the provider's terms. You are responsible for ensuring you have the necessary rights and permissions. Do not use Ciel to redistribute, sell, publicly perform or otherwise infringe third-party rights.
+
+### 5. Add-ons and sources
+
+You may choose to connect third-party sources, extensions or add-ons. They may be developed or operated by others. Ciel does not necessarily create, host, review, verify or endorse them and cannot control what they provide or what information they collect.
+
+You add and use third-party sources at your own risk. Use them only to access content you are entitled to access. Add-on developers are responsible for their own software, security, data handling and legal compliance. Authentication support, where configured by an operator, is not a certification or endorsement of an add-on.
+
+### 6. Services operated for Ciel
+
+Optional services can include account synchronization and shared listening sessions. They are provided on an as-available basis, may have downtime, and may be changed, limited or shut down. Do not attack, overload, probe or disrupt those services, bypass access limits, impersonate others, harass participants or use them for unlawful activity. Access may be restricted where these rules are broken.
+
+### 7. Downloads and releases
+
+Download Ciel from the official Ciel GitHub Releases page ↗ or from a website controlled by the project. A device-aware download button only links to a release asset whose filename matches the detected platform. It may show no package when no compatible release asset has been published.
+
+Preview builds may be unsigned, incomplete or unsuitable for normal use. Check release notes and package names before installing. Modified builds from other sources are not official Ciel releases. If you share a modified version, comply with GPL-3.0 and clearly identify your modifications.
+
+### 8. Responsible use
+
+Use Ciel only in ways that are lawful where you live and permitted by the services you connect. Do not use it to infringe copyright, evade access controls, distribute malware or interfere with other people's systems or accounts.
+
+### 9. No warranty
+
+Ciel is provided free of charge, “as is” and “as available”, without warranties of any kind to the fullest extent permitted by law. The project does not guarantee that Ciel will be uninterrupted, error-free, secure, compatible with every device or continuously available.
+
+### 10. Limitation of liability
+
+To the fullest extent permitted by applicable law, the developer and contributors are not liable for indirect, incidental, special, consequential or punitive damages, or for loss of data, accounts, content, profits or goodwill arising from use of or inability to use Ciel, an add-on or a third-party service. Nothing in these terms excludes liability that cannot lawfully be excluded.
+
+### 11. Changes to these terms
+
+These terms may be updated as Ciel changes. The date above shows when this page was last revised. Continued use of Ciel after an update means you accept the revised terms to the extent permitted by applicable law.
+
+### 12. Contact
+
+For questions about these terms, open an issue in the Ciel repository issue tracker ↗. See also the Privacy Policy and GPLv3 license information.
+
+---
+
+# Ciel License — GPL-3.0 Free and Open-Source Software
+
+Source: https://ciel.party/license/
+
+Open source
+
+## GPL version 3.
+
+Ciel is distributed under the GNU General Public License, version 3. You can study, share and modify the source under the terms of the license.
+
+### Read the license
+
+The complete license text is maintained in the Ciel repository. The canonical text is linked here rather than duplicated so that the site always points to the license distributed with the source.
+
+View Ciel LICENSE ↗ Read GPLv3 on GNU ↗
+
+### What this means
+
+GPL-3.0 grants users the freedoms to run, study, share and modify the program, subject to the license's conditions. When redistributing covered source or binaries, preserve notices, provide corresponding source as required and keep the work under the license terms.

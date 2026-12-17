@@ -1,0 +1,29 @@
+# Ciel
+
+> Ciel is a free, open-source music player made by Haze for Android phones, Android TV, the web and desktop (Windows, macOS and Linux). Ciel is licensed under GPL-3.0. Ciel Web, the browser version, runs at https://web.ciel.party.
+
+Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where supported), Replay and listening history. In Ciel Web, playback, YouTube Music sign-in, Spotify and Discord need the free Ciel browser extension for Chromium-based browsers or Firefox; add-ons and lyrics work without it.
+
+## Pages
+
+- [Home](https://ciel.party/): what Ciel is, the device-aware download and common questions
+- [Docs](https://ciel.party/docs/): supported platforms, Android and Android TV builds, Ciel Web and Electron desktop installers
+- [Add-on docs](https://ciel.party/addon-docs/): building and packaging the Ciel browser extension (WXT, Manifest V3, Chromium and Firefox)
+- [Releases](https://ciel.party/releases/): every published Ciel release and its files, from GitHub Releases
+- [Privacy](https://ciel.party/privacy/): what the Ciel website, apps and extension store and send
+- [Terms](https://ciel.party/terms/): terms for the Ciel apps, Ciel Web, the extension and this website
+- [License](https://ciel.party/license/): GPL-3.0
+
+## Links
+
+- [Ciel Web](https://web.ciel.party): the Ciel player in a browser
+- [Source code](https://github.com/diimhaze/ciel): GitHub repository, issues and build instructions
+- [Latest release](https://github.com/diimhaze/ciel/releases/latest): download installers
+- [Ko-fi](https://ko-fi.com/diimhaze): support Haze
+
+## Optional
+
+- [Full text](https://ciel.party/llms-full.txt): this file plus the main content of every page, as Markdown
+
+- [Top songs API](https://ciel.party/api/top-songs): JSON list of the 20 most-played songs in the US from Apple Music's public chart (title, artist, art), cached for 6 hours
+- [Song suggestions API](https://ciel.party/api/suggest?q=radiohead): JSON list of the top 6 songs, albums and playlists for a query (kind, id, title, sub, art); open songs at https://ciel.party/play?v={id}, albums at https://web.ciel.party/album/{id} and playlists at https://web.ciel.party/playlist/{id}
