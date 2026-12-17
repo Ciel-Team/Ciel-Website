@@ -12,6 +12,8 @@ Static multi-page Ciel website using the supplied waves identity and linking the
 - `/releases/` — live GitHub Releases feed and direct-download detection
 - `/license/` — GPL-3.0 information
 
+`canvas/public/` is a separate static site for canvas.ciel.party: the Ciel Canvas upload form. It loads `site.css` and `site.js` from ciel.party and posts uploads to `listen.ciel.party/canvas`. `canvas/targets.test.mjs` covers the link parser.
+
 ## Download detection
 
 `public/assets/site.js` checks the public GitHub Releases API for the newest published asset that matches the detected platform: Android APK, Windows EXE/MSI, macOS DMG/PKG, or Linux AppImage/DEB/RPM. It ignores model weights and source archives. When there is no matching package it links to all releases instead of inventing a download.

@@ -1,0 +1,149 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050505"><meta name="color-scheme" content="dark">
+<title>Ciel Canvas: Add a Looping Video to Any Song in Ciel</title>
+<meta name="description" content="Ciel Canvas lets you upload a short looping MP4 for a song, artist, album or playlist. It plays behind the music for every Ciel listener.">
+<link rel="canonical" href="https://canvas.ciel.party/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Ciel by Haze"><meta property="og:title" content="Ciel Canvas: Add a Looping Video to Any Song in Ciel"><meta property="og:description" content="Upload a short looping MP4 for a song, artist, album or playlist. It plays behind the music for every Ciel listener."><meta property="og:image" content="https://ciel.party/assets/ciel-social-card.webp">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Ciel Canvas: Add a Looping Video to Any Song in Ciel"><meta name="twitter:description" content="Upload a short looping MP4 for a song, artist, album or playlist. It plays behind the music for every Ciel listener."><meta name="twitter:image" content="https://ciel.party/assets/ciel-social-card.webp">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="https://ciel.party/assets/ciel-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Same stylesheet and script as ciel.party, so both sites always look and behave alike. -->
+<link rel="stylesheet" href="https://ciel.party/assets/site.css"><script>(function(h){if(!window.CSSViewTransitionRule)h.classList.add("fade-nav");h.classList.add("is-loading")})(document.documentElement)</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://canvas.ciel.party/#webpage","url":"https://canvas.ciel.party/","name":"Ciel Canvas","description":"Upload a short looping MP4 for a song, artist, album or playlist in Ciel.","isPartOf":{"@id":"https://ciel.party/#website"},"about":{"@id":"https://ciel.party/#app"},"inLanguage":"en","dateModified":"2026-12-17"},{"@type":"HowTo","name":"Add a canvas to a song in Ciel","step":[{"@type":"HowToStep","text":"In Ciel, open the song's menu and choose Submit Live Canvas, or use Share then Copy link."},{"@type":"HowToStep","text":"Paste the link on canvas.ciel.party."},{"@type":"HowToStep","text":"Choose a looping MP4 of up to 10 MB, confirm you have the right to share it, and upload."}]}]}</script>
+<style>
+.canvas-card{max-width:640px;margin:0 auto;padding:clamp(20px,4vw,34px);border:1px solid rgba(255,255,255,.16);border-radius:28px;background-color:rgba(255,255,255,.08);background-image:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 55%,transparent);backdrop-filter:blur(18px) saturate(170%) brightness(1.12);-webkit-backdrop-filter:blur(18px) saturate(170%) brightness(1.12);box-shadow:inset 0 .5px 0 rgba(255,255,255,.45),inset 0 -.5px 0 rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.22)}
+.canvas-card .field{display:block;margin:22px 0 8px;font-weight:600;font-size:14px;color:#f5f5f7}
+.canvas-card .field:first-of-type{margin-top:0}
+.canvas-card .field small{color:#86868b;font-weight:500;margin-left:6px}
+.canvas-card input[type=text],.canvas-card input[type=password]{width:100%;height:48px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#f4f4f4;font:inherit;font-size:14px;outline:none;transition:border-color .2s ease}
+.canvas-card input::placeholder{color:#8e8e94}
+.canvas-card input[type=text]:focus,.canvas-card input[type=password]:focus{border-color:rgba(255,255,255,.4)}
+.canvas-card .hint{color:#9a9a9e;font-size:12.5px;margin-top:7px;min-height:18px}
+.canvas-card .hint.bad,#status.bad{color:#ff7b7b}
+#status.good{color:#5fd68f}
+.drop{position:relative;display:grid;place-items:center;align-content:center;gap:8px;text-align:center;min-height:190px;padding:22px;border:1.5px dashed rgba(255,255,255,.2);border-radius:22px;background:rgba(255,255,255,.035);cursor:pointer;transition:border-color .2s ease,background .2s ease}
+.drop:hover,.drop.over{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.07)}
+.drop:focus-within{outline:2px solid rgba(255,255,255,.6);outline-offset:3px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop video{width:150px;aspect-ratio:9/16;height:auto;object-fit:cover;border-radius:16px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.drop strong{font-size:16px;color:#f5f5f7}
+.optional{margin-top:20px;color:#9a9a9e;font-size:13px}
+.optional summary{cursor:pointer;width:max-content}
+.optional summary:focus-visible{outline:2px solid rgba(255,255,255,.6);outline-offset:4px;border-radius:8px}
+.consent{display:flex;align-items:flex-start;gap:11px;margin:22px 0 0;color:#c7c7ca;font-size:13px;line-height:1.5}
+.consent input{margin-top:3px;accent-color:#f4f4f4;width:16px;height:16px;flex:none}
+#send{width:100%;margin-top:22px;min-height:50px;font-size:14px;cursor:pointer}
+#send:disabled{opacity:.35;cursor:default}
+#status{margin-top:14px;min-height:22px;font-size:14px;text-align:center}
+.canvas-steps{max-width:640px;margin:26px auto 0;padding:0 6px;color:#9a9a9e;font-size:13px}
+.canvas-steps ol{margin:8px 0 0;padding-left:20px}
+.canvas-steps li{margin:4px 0}
+.page-hero{text-align:center}
+.page-lede{max-width:560px;margin:0 auto;color:#c7c7ca}
+</style>
+</head><body><div class="site-background" aria-hidden="true"><video autoplay muted loop playsinline preload="auto"><source src="https://ciel.party/assets/background.mp4" type="video/mp4"></video></div><a class="sr-only" href="#main-content">Skip to content</a>
+<header class="site-header"><div class="wrap nav">
+  <a class="brand" href="https://ciel.party/" aria-label="Ciel home"><img src="https://ciel.party/assets/ciel-mark-white.svg" alt="Ciel icon" width="26" height="26"><span><span class="brand-word">Ciel</span><span class="brand-sub">canvas</span></span></a>
+  <nav class="nav-links" data-nav-links aria-label="Main navigation"><a href="https://ciel.party/#features">Features</a><a href="https://ciel.party/docs/">Docs</a><a href="https://ciel.party/releases/">Releases</a><a href="/" aria-current="page">Canvas</a><a href="https://ciel.party/privacy/">Privacy</a><a href="https://ciel.party/terms/">Terms</a></nav>
+  <div class="nav-actions"><a class="gh-glass" href="https://github.com/diimhaze/ciel" target="_blank" rel="noopener noreferrer" aria-label="Ciel on GitHub" title="Ciel on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-label="Open navigation">☰</button></div>
+</div></header>
+<main id="main-content" class="wrap">
+<section class="page-hero"><p class="eyebrow">Ciel Canvas</p><h1 class="page-title">Give a song its motion.</h1><p class="page-lede">Ciel Canvas adds a short looping video to a song, artist, album or playlist. Once uploaded, it plays behind the music for everyone listening in Ciel.</p></section>
+
+<form id="form" class="canvas-card" data-testid="canvas-form" aria-label="Upload a canvas">
+  <label class="field" for="link">Music link</label>
+  <input id="link" name="link" type="text" inputmode="url" autocomplete="off" placeholder="https://ciel.party/watch?v=…" required data-testid="canvas-link">
+  <div id="linkHint" class="hint" aria-live="polite">In Ciel: Share → Copy link, then paste it here. A YouTube Music link works too.</div>
+
+  <label class="field" for="title">Track title <small>optional</small></label>
+  <input id="title" name="title" type="text" maxlength="300" autocomplete="off" placeholder="Matches this canvas to other versions of the song" data-testid="canvas-title">
+  <label class="field" for="artist">Artist <small>optional</small></label>
+  <input id="artist" name="artist" type="text" maxlength="300" autocomplete="off" placeholder="Artist name" data-testid="canvas-artist">
+
+  <label class="field" for="video">Video</label>
+  <label class="drop" id="drop" data-testid="canvas-drop">
+    <input id="video" name="video" type="file" accept="video/mp4" required data-testid="canvas-video">
+    <video id="preview" muted loop playsinline autoplay></video>
+    <strong id="dropTitle">Drop an MP4 here</strong>
+    <span class="hint" id="dropHint">or tap to choose one · up to 10 MB, a few seconds that loop</span>
+  </label>
+
+  <details class="optional">
+    <summary>Replace an existing canvas</summary>
+    <label class="field" for="passcode">Maintainer code</label>
+    <input id="passcode" name="passcode" type="password" autocomplete="off" placeholder="Only needed to replace an existing video" data-testid="canvas-passcode">
+  </details>
+
+  <label class="consent"><input id="rights" type="checkbox" required data-testid="canvas-rights"><span>I have the right to share this video. I understand it will be public and playable by Ciel listeners.</span></label>
+
+  <button id="send" class="button primary" type="submit" disabled data-testid="canvas-upload">Upload canvas</button>
+  <div id="status" role="status" aria-live="polite"></div>
+</form>
+
+<section class="canvas-steps" aria-labelledby="how">
+  <h2 id="how" class="eyebrow">How it works</h2>
+  <ol><li>In Ciel, open a song's menu and tap <strong>Submit Live Canvas</strong>. The link is copied and this page opens.</li><li>Paste the link, pick a vertical MP4 of up to 10 MB that loops cleanly, and upload.</li><li>Uploads are checked for file type and size, then stored on Cloudflare R2. They are public and may be copied or indexed by others. See the <a href="https://ciel.party/terms/">terms</a>.</li></ol>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap footer-main">
+  <a class="brand" href="https://ciel.party/" aria-label="Ciel home"><img src="https://ciel.party/assets/ciel-mark-white.svg" alt="Ciel icon" width="26" height="26"><span><span class="brand-word">Ciel</span><span class="brand-sub">made by haze</span></span></a>
+  <div class="footer-links"><a href="https://ciel.party/docs/">Docs</a><a href="https://ciel.party/releases/">Releases</a><a href="https://ciel.party/privacy/">Privacy</a><a href="https://ciel.party/terms/">Terms</a><a href="https://github.com/diimhaze/ciel" target="_blank" rel="noopener noreferrer">GitHub</a><a class="kofi" href="https://ko-fi.com/diimhaze" target="_blank" rel="noopener noreferrer">Ko-fi ↗</a></div>
+</div><div class="wrap footer-bottom"><span>© 2026 Ciel. Open source under GPL-3.0.</span><span class="footer-maker">Made with care by Haze.</span></div></footer>
+<script src="https://ciel.party/assets/site.js" defer></script>
+<script type="module">
+  import { canvasTargetFromLink, canvasAsset } from "./targets.mjs";
+  const UPLOAD = "https://listen.ciel.party/canvas";
+  const MAX = 10 * 1024 * 1024;
+  const $ = (id) => document.getElementById(id);
+  const form = $("form"), link = $("link"), video = $("video"), drop = $("drop"), pass = $("passcode"), rights = $("rights"), send = $("send"), status = $("status");
+  let file = null;
+
+  function refresh() {
+    const target = canvasTargetFromLink(link.value), asset = canvasAsset(target);
+    $("linkHint").textContent = link.value.trim() === "" ? "In Ciel: Share → Copy link, then paste it here. A YouTube Music link works too." : target ? `${target.kind} · saved as ${asset}.mp4` : "Paste a Ciel or YouTube Music song, artist, album or playlist link.";
+    $("linkHint").className = "hint" + (link.value.trim() && !target ? " bad" : "");
+    send.disabled = !(target && file && rights.checked);
+  }
+  function choose(f) {
+    if (!f) return;
+    if (f.type && f.type !== "video/mp4") { $("dropHint").textContent = "That isn't an MP4."; file = null; return refresh(); }
+    if (f.size > MAX) { $("dropHint").textContent = `That's ${(f.size / 1048576).toFixed(1)} MB; the limit is 10 MB.`; file = null; return refresh(); }
+    file = f;
+    $("dropTitle").textContent = f.name;
+    $("dropHint").textContent = `${(f.size / 1048576).toFixed(1)} MB · tap to change`;
+    const p = $("preview"); if (p.src.startsWith("blob:")) URL.revokeObjectURL(p.src); p.src = URL.createObjectURL(f); p.style.display = "block";
+    refresh();
+  }
+  video.addEventListener("change", () => choose(video.files[0]));
+  ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (ev) => choose(ev.dataTransfer.files[0]));
+  link.addEventListener("input", refresh);
+  rights.addEventListener("change", refresh);
+  refresh();
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const target = canvasTargetFromLink(link.value);
+    if (!target || !file || !rights.checked) return;
+    send.disabled = true; status.className = ""; status.textContent = "Uploading…";
+    const body = new FormData();
+    body.append("link", link.value.trim());
+    body.append("title", $("title").value.trim());
+    body.append("artist", $("artist").value.trim());
+    body.append("rights", "yes");
+    if (pass.value) body.append("passcode", pass.value);
+    body.append("video", file, `${target.id}.mp4`);
+    try {
+      const res = await fetch(UPLOAD, { method: "POST", body });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || `Upload failed (${res.status}).`);
+      status.className = "good";
+      status.textContent = `${out.replaced ? "Replaced" : "Added"} the ${target.kind} canvas. It is ready in Ciel.`;
+    } catch (e) {
+      status.className = "bad"; status.textContent = e.message;
+    } finally { refresh(); }
+  });
+</script>
+</body></html>

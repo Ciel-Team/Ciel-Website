@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test worker/worker.test.mjs",
+    "test": "node --test worker/worker.test.mjs canvas/targets.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
