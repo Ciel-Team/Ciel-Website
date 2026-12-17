@@ -94,6 +94,7 @@
 <script type="module">
   import { canvasTargetFromLink, canvasAsset } from "./targets.mjs";
   const UPLOAD = "https://listen.ciel.party/canvas";
+  const UPLOAD_FALLBACK = "https://ciel-listen-gateway.dimmhaze.workers.dev/canvas";
   const MAX = 10 * 1024 * 1024;
   const $ = (id) => document.getElementById(id);
   const form = $("form"), link = $("link"), video = $("video"), drop = $("drop"), pass = $("passcode"), rights = $("rights"), send = $("send"), status = $("status");
@@ -136,7 +137,9 @@
     if (pass.value) body.append("passcode", pass.value);
     body.append("video", file, `${target.id}.mp4`);
     try {
-      const res = await fetch(UPLOAD, { method: "POST", body });
+      let res;
+      try { res = await fetch(UPLOAD, { method: "POST", body }); }
+      catch { res = await fetch(UPLOAD_FALLBACK, { method: "POST", body }); }
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(out.error || `Upload failed (${res.status}).`);
       status.className = "good";
