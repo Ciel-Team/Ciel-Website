@@ -203,7 +203,12 @@ export default {
     if (path === "/play") return play(url, ctx);
     if (LINK.test(path)) return handOff(url);
     let destination = null;
-    if (path === "/download") destination = "https://github.com/diimhaze/Ciel-Desktop/releases/latest";
+    if (path === "/download") {
+      const android = /Android/i.test(request.headers.get("user-agent") || "");
+      destination = android
+        ? "https://github.com/diimhaze/Ciel/releases/latest"
+        : "https://github.com/diimhaze/Ciel-Desktop/releases/latest";
+    }
     else if (path === "/web-player") destination = "https://web.ciel.party/";
     else if (path === "/extension") destination = new URL("/app.html", url).toString();
     else if (path.startsWith("/downloads/")) destination = "https://web.ciel.party/extension";
