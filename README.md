@@ -1,4 +1,4 @@
-# Ciel homepage — made by Haze
+# Ciel Website
 
 Static multi-page Ciel website using the supplied waves identity and linking the player to https://web.ciel.party.
 
@@ -22,7 +22,7 @@ The repository currently publishes an AI model prerelease, not a stable app rele
 
 The homepage cover grid loads `/api/top-songs` from the Worker (Apple Music's public US top 20, cached 6 hours); each cover opens `/play?q=`, which finds the song on YouTube Music and opens it on Ciel Web. When the API fails, the 9 built-in covers stay.
 
-Every page carries JSON-LD (`@graph` linked by `@id`); `public/llms.txt` summarizes the site for AI crawlers, and `public/llms-full.txt` adds every page's content (rebuild it with `node website/llms-full.mjs` after copy changes). Keep them, and `sitemap.xml`'s `lastmod`, in step with page changes. See `CLAUDE.md` for the content rules.
+Every page carries JSON-LD (`@graph` linked by `@id`); `public/llms.txt` summarizes the site for AI crawlers, and `public/llms-full.txt` adds every page's content (rebuild it with `node llms-full.mjs` after copy changes). Keep them, and `sitemap.xml`'s `lastmod`, in step with page changes. See `CLAUDE.md` for the content rules.
 
 ## Worker
 
@@ -41,7 +41,7 @@ Every page carries JSON-LD (`@graph` linked by `@id`); `public/llms.txt` summari
   While `SONG_PAGES` is false (web.ciel.party has no `/watch` page yet) it opens the song's album page; falls back to a search.
 - `/download`, `/web-player`, `/extension` and `/downloads/…` redirects.
 
-Test the parsers with `node --test website/worker/worker.test.mjs` (fixtures in `worker/fixtures/` are trimmed YouTube Music responses).
+Run `npm ci` and `npm test` to test the parsers (fixtures in `worker/fixtures/` are trimmed YouTube Music responses).
 
 ## Deploy
 
@@ -53,7 +53,7 @@ From this folder:
 
 ```sh
 npx wrangler deploy --dry-run   # check the config and bundle
-npx wrangler deploy             # publish to ciel.party
+npm run deploy                  # publish to ciel.party
 npx wrangler secret put ANDROID_CERT_SHA256 --name ciel-site   # once; it stays between deploys
 ```
 

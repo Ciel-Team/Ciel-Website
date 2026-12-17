@@ -1,5 +1,5 @@
 // Builds public/llms-full.txt: llms.txt plus the main content of every indexed page as plain Markdown.
-// Run after changing page copy: node website/llms-full.mjs
+// Run after changing page copy: node llms-full.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 
 const dir = new URL("./public/", import.meta.url);
