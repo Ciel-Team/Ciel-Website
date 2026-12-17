@@ -1,3 +1,5 @@
+import { linkLanding, playerAvailability, webRoute } from "./ciel-links.js";
+
 // ciel.party: the site, and the landing for every link Ciel shares.
 //
 // A shared link (party invite, song, album, playlist, artist) uses YouTube
@@ -7,7 +9,7 @@
 // Android the page asks the app to open the link once more and falls back to the
 // home page; everywhere else it goes straight to the home page.
 const PACKAGE = "app.ciel.haze";
-const LINK = /^\/(invite\/[A-Za-z0-9]{6}|watch|playlist|browse\/[^/]+|channel\/[^/]+|open(\/.*)?|pair)$/;
+const LINK = /^\/(invite\/[A-Za-z0-9]{6}|watch|playlist|search|browse\/[^/]+|channel\/[^/]+|open(\/.*)?|pair)$/;
 
 function assetLinks(env) {
   const prints = (env.ANDROID_CERT_SHA256 || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -18,6 +20,12 @@ function assetLinks(env) {
 }
 
 function handOff(url) {
+  if (webRoute(url)) {
+    const fallback = new URL(url);
+    fallback.searchParams.set("ciel_fallback", "web");
+    const intent = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback.href)};end`;
+    return linkLanding(url, intent);
+  }
   const home = new URL("/", url).toString();
   const intent = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(home)};end`;
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Opening Ciel…</title>
@@ -145,28 +153,20 @@ export function parseFirstTrack(data) {
   return id;
 }
 
-// shortcut: the live web.ciel.party has no /watch page yet ("Page not found"), so songs open their album page.
-// Set true once web.ciel.party is deployed with /watch, and every song link opens the song itself.
-const SONG_PAGES = false;
-
-// /play opens one song on Ciel Web, from ?v=<videoId>, ?list=OLAK5uy_… (a single's first track) or ?q=title artist
-// (the top song result, for chart covers); &album=MPREb_… is the song's album when the page knows it. Falls back
-// to the album page, then a Ciel Web search.
+// Resolve homepage links to public Ciel routes so the desktop handoff also works here.
 async function play(url, ctx) {
   const arg = (k) => url.searchParams.get(k) || "";
   const v = arg("v"), list = arg("list"), album = arg("album");
   const q = arg("q").trim().replace(/\s+/g, " ").slice(0, 200);
-  const go = (path) => Response.redirect(`https://web.ciel.party${path}`, 302);
-  const albumPage = ALBUM.test(album) ? `/album/${album}` : null;
-  const fallback = albumPage || (q ? `/search?q=${encodeURIComponent(q)}` : "/");
-  if (SONG_PAGES && VIDEO.test(v)) return go(`/watch?v=${v}`);
-  if (albumPage && !(SONG_PAGES && SINGLE_LIST.test(list))) return go(albumPage);
-  const single = SONG_PAGES && SINGLE_LIST.test(list);
+  const go = (path) => Response.redirect(new URL(path, url.origin).href, 302);
+  const fallback = ALBUM.test(album) ? `/browse/${album}` : q ? `/search?q=${encodeURIComponent(q)}` : "/";
+  if (VIDEO.test(v)) return go(`/watch?v=${v}`);
+  const single = SINGLE_LIST.test(list);
   if (!single && !q) return go(fallback);
-  const key = new Request(single ? `${url.origin}/play?songs=1&list=${list}` : `${url.origin}/play?songs=${+SONG_PAGES}&q=${encodeURIComponent(q.toLowerCase())}`);
+  const key = new Request(`${url.origin}/play?links=2&${single ? 'list=' + list : 'q=' + encodeURIComponent(q.toLowerCase())}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
-  let path = null;
+  let id = null;
   try {
     if (single) {
       const yt = await fetch("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", {
@@ -174,15 +174,13 @@ async function play(url, ctx) {
         headers: { "content-type": "application/json", origin: "https://music.youtube.com" },
         body: JSON.stringify({ context: { client: { clientName: "WEB_REMIX", clientVersion: "1.20251201.01.00", hl: "en", gl: "US" } }, playlistId: list }),
       });
-      const id = yt.ok ? parseFirstTrack(await yt.json()) : null;
-      if (id) path = `/watch?v=${id}`;
+      id = yt.ok ? parseFirstTrack(await yt.json()) : null;
     } else {
-      const song = parseSuggestions(await ytSearch(q), 20).find((i) => i.kind === "song");
-      if (song) path = SONG_PAGES ? `/watch?v=${song.id}` : song.album ? `/album/${song.album}` : null;
+      id = parseSuggestions(await ytSearch(q), 20).find((i) => i.kind === "song")?.id;
     }
   } catch {}
-  if (!path) return go(fallback);
-  const res = new Response(null, { status: 302, headers: { location: `https://web.ciel.party${path}`, "cache-control": "public, max-age=86400" } });
+  if (!id) return go(fallback);
+  const res = new Response(null, { status: 302, headers: { location: new URL(`/watch?v=${id}`, url.origin).href, "cache-control": "public, max-age=86400" } });
   ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
 }
@@ -193,12 +191,19 @@ export default {
     let path = url.pathname;
     while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
     if (path === "/.well-known/assetlinks.json") return assetLinks(env);
+    if (path === "/_ciel/player-available") return playerAvailability(url);
+    if (path === "/_ciel/open-web") {
+      const check = await playerAvailability(url);
+      const { available } = await check.json();
+      const target = available ? webRoute(new URL(url.searchParams.get("url"))) : null;
+      return Response.redirect(target ? `https://web.ciel.party${target}` : "https://ciel.party/", 302);
+    }
     if (path === "/api/top-songs") return topSongs(request, ctx);
     if (path === "/api/suggest") return suggest(request, url, ctx);
     if (path === "/play") return play(url, ctx);
     if (LINK.test(path)) return handOff(url);
     let destination = null;
-    if (path === "/download") destination = "https://github.com/diimhaze/ciel/releases/latest";
+    if (path === "/download") destination = "https://github.com/diimhaze/Ciel-Desktop/releases/latest";
     else if (path === "/web-player") destination = "https://web.ciel.party/";
     else if (path === "/extension") destination = new URL("/app.html", url).toString();
     else if (path.startsWith("/downloads/")) destination = "https://web.ciel.party/extension";

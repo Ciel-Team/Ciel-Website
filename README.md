@@ -34,14 +34,16 @@ Every page carries JSON-LD (`@graph` linked by `@id`); `public/llms.txt` summari
   release signing certificate, and of Play App Signing's if used). Without it the file is an empty list and Android
   will not verify the links.
 - Shared-link landings: `/invite/<CODE>`, `/watch?v=`, `/playlist?list=`, `/browse/<id>`, `/channel/<id>` and `/open/…`.
-  An installed, verified app opens these itself; a browser tries the app on Android and otherwise lands on the home page.
+  The landing tries the installed Ciel app, checks the matching page on Ciel Web, then opens the homepage if the player is unavailable. The same flow supports /search?q=. Android uses its app intent.
 - `/api/top-songs`: the 20 most-played songs in the US from Apple Music's public chart feed (`title`, `artist`, `art`),
   validated and cached for 6 hours.
 - `/api/suggest?q=`: the top 6 songs, albums and playlists for the search box (`kind`, `id`, `title`, `sub`, `art`),
   cached an hour per query.
 - `/play?v=…`, `/play?list=OLAK5uy_…`, `/play?q=title artist` (optional `&album=MPREb_…`): opens one song on Ciel Web.
-  While `SONG_PAGES` is false (web.ciel.party has no `/watch` page yet) it opens the song's album page; falls back to a search.
+  The Worker opens the resolved public song link, falling back to an album or search when resolution fails.
 - `/download`, `/web-player`, `/extension` and `/downloads/…` redirects.
+
+The player must serve its Ciel HTML marker on SPA routes for the browser handoff to be enabled. Browsers may require a click to open the desktop protocol; the landing includes manual links.
 
 Run `npm ci` and `npm test` to test the parsers (fixtures in `worker/fixtures/` are trimmed YouTube Music responses).
 

@@ -3,10 +3,10 @@
   const RELEASES = 'https://github.com/diimhaze/ciel/releases';
   const LATEST = RELEASES + '/latest';
   const API = 'https://api.github.com/repos/diimhaze/ciel/releases?per_page=100';
-  const WEB = 'https://web.ciel.party';
+  const DESKTOP_RELEASES = 'https://github.com/diimhaze/Ciel-Desktop/releases';
   // A single opens as its song: the Worker's /play resolves its first track and redirects to Ciel Web.
   const playHref = item => `/play?list=${encodeURIComponent(item.play)}&album=${encodeURIComponent(item.id)}`;
-  // Songs go through /play too: it opens the song, or its album while web.ciel.party has no song page.
+  // Songs go through /play so the public link can open the installed app first.
   const songHref = s => `/play?v=${encodeURIComponent(s.id)}${s.album ? `&album=${encodeURIComponent(s.album)}` : ''}&q=${encodeURIComponent(s.title)}`;
   const navToggle = document.querySelector('[data-nav-toggle]');
   const navLinks = document.querySelector('[data-nav-links]');
@@ -157,7 +157,7 @@
       a.className = 'song-suggest-all';
       a.setAttribute('role', 'option');
       a.setAttribute('aria-selected', 'false');
-      a.href = `${WEB}/search?q=${encodeURIComponent(songInput.value.trim())}`;
+      a.href = `/search?q=${encodeURIComponent(songInput.value.trim())}`;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       a.textContent = `All results for “${songInput.value.trim()}” on Ciel Web ↗`;
@@ -171,7 +171,7 @@
         a.id = `song-opt-${i}`;
         a.setAttribute('role', 'option');
         a.setAttribute('aria-selected', 'false');
-        a.href = s.kind === 'song' ? songHref(s) : s.play ? playHref(s) : `${WEB}/${s.kind === 'album' ? 'album' : 'playlist'}/${encodeURIComponent(s.id)}`;
+        a.href = s.kind === 'song' ? songHref(s) : s.play ? playHref(s) : s.kind === 'album' ? `/browse/${encodeURIComponent(s.id)}` : `/playlist?list=${encodeURIComponent(s.id.replace(/^VL/, ''))}`;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         let art;
@@ -283,10 +283,16 @@
   let releasesPromise;
   async function getReleases() {
     if (!releasesPromise) {
-      releasesPromise = fetch(API, {headers:{Accept:'application/vnd.github+json'}}).then(r => {
+      const urls = [API, 'https://api.github.com/repos/diimhaze/Ciel-Desktop/releases?per_page=100'];
+      releasesPromise = Promise.allSettled(urls.map(url => fetch(url, {headers:{Accept:'application/vnd.github+json'}}).then(r => {
         if (!r.ok) throw new Error(`GitHub returned ${r.status}`);
         return r.json();
-      }).then(data => Array.isArray(data) ? data.sort((a,b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0)) : []);
+      }))).then(results => {
+        const successful = results.filter(r => r.status === 'fulfilled');
+        if (!successful.length) throw new Error('GitHub release feeds are unavailable');
+        return successful.flatMap(r => Array.isArray(r.value) ? r.value : [])
+          .sort((a,b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0));
+      });
     }
     return releasesPromise;
   }
@@ -322,7 +328,7 @@
     } catch (error) {
       button.textContent = 'Download';
       button.removeAttribute('aria-busy');
-      button.href = LATEST;
+      button.href = ['windows','macos','linux'].includes(platform) ? DESKTOP_RELEASES + '/latest' : LATEST;
       button.target = '_blank';
       button.rel = 'noopener noreferrer';
       if (status) status.textContent = `${error.message} Download opens the latest release page.`;
