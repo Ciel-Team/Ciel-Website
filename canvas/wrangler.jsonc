@@ -1,0 +1,10 @@
+{
+  "name": "ciel-canvas",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./public"
+  },
+  "routes": [{ "pattern": "canvas.ciel.party", "custom_domain": true }]
+}
