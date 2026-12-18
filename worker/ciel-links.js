@@ -37,17 +37,21 @@ const escape = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').r
 const js = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
 
+/** Resolve only public Ciel links to a fixed, trusted web-player origin. */
+export function webDestination(raw) {
+  let target;
+  try { target = new URL(raw || ''); } catch { return null; }
+  if (target.origin !== 'https://ciel.party' || target.username || target.password) return null;
+  const route = webRoute(target);
+  return route ? WEB + route : null;
+}
+
 /** Check the fixed web-player origin from the worker before sending users there. */
 export async function playerAvailability(url, fetchPlayer = fetch) {
-  let target;
-  try { target = new URL(url.searchParams.get('url') || ''); } catch { return Response.json({ available: false }); }
-  if (target.origin !== 'https://ciel.party' || target.username || target.password) {
-    return Response.json({ available: false });
-  }
-  const route = webRoute(target);
-  if (!route) return Response.json({ available: false });
+  const destination = webDestination(url.searchParams.get('url'));
+  if (!destination) return Response.json({ available: false });
   try {
-    const response = await fetchPlayer(WEB + route, {
+    const response = await fetchPlayer(destination, {
       method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(3000),
     });
     const isHtml = response.ok && (response.headers.get('content-type') || '').includes('text/html');
@@ -104,11 +108,9 @@ if (/Android/i.test(navigator.userAgent) && ${js(url.searchParams.get('ciel_fall
     blurredAt = 0;
     timer = setTimeout(fallback, 1500);
   });
-  document.getElementById('browser').addEventListener('click', (event) => {
-    event.preventDefault();
-    clearTimeout(timer);
-    void fallback();
-  });
+  // Explicit navigation must remain usable after a desktop protocol prompt
+  // has blurred the page or stopped the automatic fallback.
+  document.getElementById('browser').addEventListener('click', stop);
   if (${js(skipApp)}) { timer = setTimeout(fallback, 0); return; }
   const android = /Android/i.test(navigator.userAgent);
   timer = setTimeout(fallback, 1800);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import { webRoute, linkLanding, playerAvailability } from './ciel-links.js';
+import { webRoute, webDestination, linkLanding, playerAvailability } from './ciel-links.js';
 import worker from './worker.js';
 
 test('routes public Ciel links to player pages', () => {
@@ -73,6 +73,32 @@ test('tries desktop first, then web, then home when the player is unavailable', 
   assert.equal(webOnly.destination, 'https://web.ciel.party/watch?v=abcdefghijk');
 });
 
+test('browser link still navigates after the desktop prompt stopped the fallback', async () => {
+  const html = await (await linkLanding(new URL('https://ciel.party/watch?v=O-7oIwVtT_E'), 'intent://example')).text();
+  const href = html.match(/<a id="browser" href="([^"]+)"/)[1];
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const windowEvents = {}, documentEvents = {}, linkEvents = {};
+  const document = {
+    hidden: false,
+    addEventListener(name, fn) { documentEvents[name] = fn; },
+    getElementById() { return { addEventListener(name, fn) { linkEvents[name] = fn; } }; }
+  };
+  runInNewContext(script, {
+    document, window: { addEventListener(name, fn) { windowEvents[name] = fn; } },
+    navigator: { userAgent: 'Windows' }, location: {}, AbortSignal,
+    Date: { now: (() => { let time = 1000; return () => time += 4000; })() },
+    setTimeout() { return 1; }, clearTimeout() {},
+  });
+  windowEvents.blur();
+  windowEvents.focus();
+  let prevented = false;
+  linkEvents.click({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
+  const target = new URL(href, 'https://ciel.party');
+  assert.equal(target.pathname, '/_ciel/open-web');
+  assert.equal(target.searchParams.get('url'), 'https://ciel.party/watch?v=O-7oIwVtT_E');
+});
+
 test('the site serves handoffs for every shared link and rejects unsafe web redirects', async () => {
   const env = { ASSETS: { fetch: () => new Response('asset') } };
   for (const path of [
@@ -89,6 +115,9 @@ test('the site serves handoffs for every shared link and rejects unsafe web redi
   }
   const bad = await worker.fetch(new Request('https://ciel.party/_ciel/open-web?url=https%3A%2F%2Fevil.example%2Fwatch%3Fv%3Dabcdefghijk'), env, {});
   assert.equal(bad.headers.get('location'), 'https://ciel.party/');
+  const explicit = await worker.fetch(new Request('https://ciel.party/_ciel/open-web?url=' + encodeURIComponent('https://ciel.party/watch?v=O-7oIwVtT_E')), env, {});
+  assert.equal(explicit.headers.get('location'), 'https://web.ciel.party/watch?v=O-7oIwVtT_E');
+  assert.equal(webDestination('https://ciel.party@evil.example/watch?v=O-7oIwVtT_E'), null);
   const play = await worker.fetch(new Request('https://ciel.party/play?v=abcdefghijk'), env, {});
   assert.equal(play.headers.get('location'), 'https://ciel.party/watch?v=abcdefghijk');
   const desktop = await worker.fetch(new Request('https://ciel.party/download'), env, {});

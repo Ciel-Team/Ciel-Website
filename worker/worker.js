@@ -1,4 +1,4 @@
-import { linkLanding, playerAvailability, webRoute } from "./ciel-links.js";
+import { linkLanding, playerAvailability, webDestination, webRoute } from "./ciel-links.js";
 
 // ciel.party: the site, and the landing for every link Ciel shares.
 //
@@ -193,10 +193,10 @@ export default {
     if (path === "/.well-known/assetlinks.json") return assetLinks(env);
     if (path === "/_ciel/player-available") return playerAvailability(url);
     if (path === "/_ciel/open-web") {
-      const check = await playerAvailability(url);
-      const { available } = await check.json();
-      const target = available ? webRoute(new URL(url.searchParams.get("url"))) : null;
-      return Response.redirect(target ? `https://web.ciel.party${target}` : "https://ciel.party/", 302);
+      // An explicit click should navigate even if the automatic availability
+      // probe is slow or temporarily fails.
+      const target = webDestination(url.searchParams.get("url"));
+      return Response.redirect(target || "https://ciel.party/", 302);
     }
     if (path === "/api/top-songs") return topSongs(request, ctx);
     if (path === "/api/suggest") return suggest(request, url, ctx);
