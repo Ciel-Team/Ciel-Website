@@ -83,7 +83,7 @@
 
 <section class="canvas-steps" aria-labelledby="how">
   <h2 id="how" class="eyebrow">How it works</h2>
-  <ol><li>In Ciel, open a song's menu and tap <strong>Submit Live Canvas</strong>. The link is copied and this page opens.</li><li>Paste the link, pick a vertical MP4 of up to 10 MB that loops cleanly, and upload.</li><li>Uploads are checked for file type and size, then stored on Cloudflare. They are public and may be copied or indexed by others. See the <a href="https://ciel.party/terms/">terms</a>.</li></ol>
+  <ol><li>In Ciel, open a song's menu and tap <strong>Submit Live Canvas</strong>.</li><li>Paste the music link if needed, pick a vertical MP4 of up to 10 MB that loops cleanly, and upload.</li><li>Uploads are checked for file type and size, then stored on Cloudflare. They are public and may be copied or indexed by others. See the <a href="https://ciel.party/terms/">terms</a>.</li></ol>
 </section>
 </main>
 <footer class="site-footer"><div class="wrap footer-main">
@@ -99,6 +99,13 @@
   const $ = (id) => document.getElementById(id);
   const form = $("form"), link = $("link"), video = $("video"), drop = $("drop"), pass = $("passcode"), rights = $("rights"), send = $("send"), status = $("status");
   let file = null;
+  const params = new URLSearchParams(location.search);
+  const sharedLink = params.get("link") || "";
+  if (canvasTargetFromLink(sharedLink)) {
+    link.value = sharedLink;
+    $("title").value = (params.get("title") || "").slice(0, 300);
+    $("artist").value = (params.get("artist") || "").slice(0, 300);
+  }
 
   function refresh() {
     const target = canvasTargetFromLink(link.value), asset = canvasAsset(target);
