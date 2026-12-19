@@ -47,6 +47,14 @@ The player must serve its Ciel HTML marker on SPA routes for the browser handoff
 
 Run `npm ci` and `npm test` to test the parsers (fixtures in `worker/fixtures/` are trimmed YouTube Music responses).
 
+### Shared artwork
+
+The Worker renders Open Graph and Twitter Card metadata in the first HTML response for songs, albums and artists. Ciel clients send optional `title`, `by`, public still `art`, song `album` ID and public MP4 `clip` parameters. Some browse IDs also need a `kind` hint. The player handoff uses the original route without these hints. For older links, preview crawlers can get missing metadata from the exact YouTube Music item. Browser navigation skips those lookups.
+
+With the `MEDIA` binding, the Worker prefers a matched public Spotify or Tidal clip, then checks Ciel Canvas for the item and, for songs, its album. Only a request for `/_ciel/canvas.gif` triggers conversion. The Worker accepts up to 10 MiB from specific public MP4 paths and converts a two-second spritesheet to a looping 240 px GIF. It caches successful conversions for six hours. The card also includes a still for clients without animation support. Failed conversions redirect to the cover.
+
+On a deployment with a low CPU budget, omit the `media` binding from `wrangler.jsonc` to use stills only. The GIF tests use a local JPEG sheet. To verify the live transformation after deployment, fetch a share link with a public clip as a preview crawler and check its first `og:image` for an animated `image/gif` response.
+
 ## Deploy
 
 The site is plain HTML, CSS and JavaScript in `public/`; there is no build step. `wrangler.jsonc` deploys `public/` as

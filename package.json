@@ -3,11 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test worker/worker.test.mjs worker/ciel-links.test.mjs canvas/targets.test.mjs",
+    "test": "node --test \"worker/*.test.mjs\" canvas/targets.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "omggif": "^1.0.10",
     "wrangler": "4.175.0"
+  },
+  "dependencies": {
+    "gifenc": "^1.0.3",
+    "jpeg-js": "^0.4.4"
   }
 }

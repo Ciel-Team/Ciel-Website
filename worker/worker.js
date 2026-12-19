@@ -1,4 +1,6 @@
 import { linkLanding, playerAvailability, webDestination, webRoute } from "./ciel-links.js";
+import { resolvePreview } from "./share-preview.js";
+import { previewImage } from "./preview-image.js";
 
 // ciel.party: the site, and the landing for every link Ciel shares.
 //
@@ -19,12 +21,12 @@ function assetLinks(env) {
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
 }
 
-function handOff(url) {
+function handOff(url, preview) {
   if (webRoute(url)) {
     const fallback = new URL(url);
     fallback.searchParams.set("ciel_fallback", "web");
     const intent = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback.href)};end`;
-    return linkLanding(url, intent);
+    return linkLanding(url, intent, preview);
   }
   const home = new URL("/", url).toString();
   const intent = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(home)};end`;
@@ -191,6 +193,7 @@ export default {
     let path = url.pathname;
     while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
     if (path === "/.well-known/assetlinks.json") return assetLinks(env);
+    if (path === "/_ciel/canvas.gif") return previewImage(request, url, env.MEDIA, ctx);
     if (path === "/_ciel/player-available") return playerAvailability(url);
     if (path === "/_ciel/open-web") {
       // An explicit click should navigate even if the automatic availability
@@ -201,7 +204,10 @@ export default {
     if (path === "/api/top-songs") return topSongs(request, ctx);
     if (path === "/api/suggest") return suggest(request, url, ctx);
     if (path === "/play") return play(url, ctx);
-    if (LINK.test(path)) return handOff(url);
+    if (LINK.test(path)) {
+      const preview = await resolvePreview(request, url, webRoute(url), env.MEDIA, ctx);
+      return handOff(url, preview);
+    }
     let destination = null;
     if (path === "/download") {
       const android = /Android/i.test(request.headers.get("user-agent") || "");
