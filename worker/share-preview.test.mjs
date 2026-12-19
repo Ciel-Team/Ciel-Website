@@ -88,10 +88,33 @@ test('playlist links show the name, creator, song count and cover', async (t) =>
   assert.deepEqual(asked, ['VLPL123', 'VLPL123']);
   art = 'https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=CKf-oay&rs=AMzJL3';
   assert.ok((await page('/playlist?list=PL123', {}, bot)).includes(`property="og:image" content="${art.replace('&', '&amp;')}"`));
-  // Private playlists still open in the app.
+  // Private playlists rely on what the app put in the link. Public covers win over the app's stand-in.
+  const hints = { title: 'Late night', by: 'haze', art: cover };
+  const mine = await page('/playlist?list=PLprivate', hints, bot);
+  assert.match(mine, /property="og:title" content="Late night"/);
+  assert.match(mine, /property="og:description" content="haze · Playlist"/);
+  assert.ok(mine.includes('album_art=w640-h640'));
+  assert.ok((await page('/playlist?list=PL123', hints, bot)).includes('/pl_c/PL123/'));
+  // Without those details they still open in the app.
   const hidden = await page('/playlist?list=PLprivate', {}, bot);
   assert.match(hidden, /property="og:title" content="Playlist"/);
   assert.match(hidden, /id="open" href="ciel:/);
+});
+
+test('album song lists preview as the album', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.match(url, /\/next\?/);
+    assert.equal(JSON.parse(options.body).playlistId, 'OLAK5uy_1');
+    const contents = [{ playlistPanelVideoRenderer: { videoId: 'firstSong01', title: { runs: [{ text: 'Airbag' }] },
+      longBylineText: { runs: [{ text: 'Radiohead • OK Computer • 1997' }] }, thumbnail: { thumbnails: [{ url: cover }] } } }];
+    return Response.json({ contents: { singleColumnMusicWatchNextResultsRenderer: { tabbedRenderer: { watchNextTabbedResultsRenderer: {
+      tabs: [{ tabRenderer: { content: { musicQueueRenderer: { content: { playlistPanelRenderer: { contents } } } } } }] } } } } });
+  });
+  for (const path of ['/playlist?list=OLAK5uy_1', '/browse/VLOLAK5uy_1']) {
+    const html = await page(path, {}, { 'user-agent': 'WhatsApp/2.23' });
+    assert.match(html, /property="og:title" content="OK Computer"/);
+    assert.match(html, /property="og:description" content="Radiohead · Album · 1997"/);
+  }
 });
 
 test('old links resolve the exact song, album or artist for preview fetches and fail open', async (t) => {

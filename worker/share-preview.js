@@ -53,13 +53,14 @@ export function previewItem(url, route) {
   };
 }
 
+const isRelease = id => /^(VL)?OLAK5uy_/.test(id);
 const isYear = /^\d{4}$/;
 const text = field => label(field?.runs?.map(run => run.text).join(''));
 
 // Older, ID-only links use the same public YouTube Music catalogue as the homepage.
 // Never use a neighbouring track in a radio queue as the cover for a song.
 function catalogueItem(data, { kind, id }) {
-  if (kind !== 'song') {
+  if (kind !== 'song' && !isRelease(id)) {
     const info = data?.microformat?.microformatDataRenderer;
     const header = data?.contents?.twoColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content
       ?.sectionListRenderer?.contents?.[0]?.musicResponsiveHeaderRenderer;
@@ -74,27 +75,32 @@ function catalogueItem(data, { kind, id }) {
   const queue = data?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer
     ?.watchNextTabbedResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.musicQueueRenderer
     ?.content?.playlistPanelRenderer?.contents;
-  const track = queue?.find(row => row.playlistPanelVideoRenderer?.videoId === id)?.playlistPanelVideoRenderer;
+  const track = queue?.find(row => isRelease(id) || row.playlistPanelVideoRenderer?.videoId === id)?.playlistPanelVideoRenderer;
   // Songs read "Artist • Album • 2020". Videos have view counts there instead.
   const credits = text(track?.longBylineText).split(' • ');
   const released = credits.length === 3 && isYear.test(credits[2]);
+  if (isRelease(id)) {
+    // An album's song list has no page of its own. Its first song names the album.
+    return released ? { title: credits[1], by: credits[0], details: ['Album', credits[2]],
+      art: coverUrl(track.thumbnail?.thumbnails?.at(-1)?.url, kind) } : {};
+  }
   return { title: text(track?.title), by: text(track?.shortBylineText),
     art: coverUrl(track?.thumbnail?.thumbnails?.at(-1)?.url, kind),
     details: released ? [credits[1], 'Song', credits[2]] : ['Song'] };
 }
 
 async function catalogue(item, ctx) {
-  const key = new Request(`${SITE}/_ciel/catalogue/3/${item.kind}/${item.id}`);
+  const key = new Request(`${SITE}/_ciel/catalogue/4/${item.kind}/${item.id}`);
   const cache = globalThis.caches?.default;
   const cached = await cache?.match(key);
   if (cached) return cached.json();
-  const song = item.kind === 'song';
-  const response = await fetch(`https://music.youtube.com/youtubei/v1/${song ? 'next' : 'browse'}?prettyPrint=false`, {
+  const song = item.kind === 'song', release = isRelease(item.id);
+  const response = await fetch(`https://music.youtube.com/youtubei/v1/${song || release ? 'next' : 'browse'}?prettyPrint=false`, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(1500),
     headers: { 'content-type': 'application/json', origin: 'https://music.youtube.com' },
     body: JSON.stringify({
       context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20251201.01.00', hl: 'en', gl: 'US' } },
-      ...(song ? { videoId: item.id } : { browseId: item.kind === 'playlist' ? 'VL' + item.id : item.id }),
+      ...(song ? { videoId: item.id } : release ? { playlistId: item.id.replace(/^VL/, '') } : { browseId: item.kind === 'playlist' ? 'VL' + item.id : item.id }),
     }),
   });
   if (!response.ok) return null;
@@ -135,7 +141,8 @@ export async function resolvePreview(request, url, route, media, ctx) {
   ]);
   item.title ||= info?.title;
   item.by ||= info?.by;
-  item.art ||= info?.art;
+  // A public playlist's own cover is better than the first song's, which apps send for custom covers.
+  item.art = (item.kind === 'playlist' && info?.art) || item.art || info?.art;
   item.details = info?.details?.filter(Boolean);
   const card = cardFields(item);
   if (card) item.poster = cardUrl(card);
