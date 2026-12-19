@@ -58,6 +58,26 @@ test('turns a two-second Canvas spritesheet into a looping GIF in playback order
   assert.equal(duration, 200); // GIF delays are in hundredths of a second.
 });
 
+test('plays the clip inside a fixed vertical card with rounded artwork corners', async () => {
+  const [w, h] = [288, 384], card = [200, 40, 40];
+  const bytes = await canvasGif(media(sheet(4, 4)), stream, sheetPixels => {
+    assert.equal(sheetPixels.length, 960 * 960 * 4);
+    const rgba = new Uint8Array(w * h * 4);
+    for (let i = 0; i < rgba.length; i += 4) rgba.set([...card, 255], i);
+    return rgba;
+  });
+  const gif = new GifReader(bytes);
+  assert.deepEqual([gif.width, gif.height, gif.numFrames()], [w, h, 16]);
+  const rgba = new Uint8Array(w * h * 4);
+  const near = (x, y, want, i) => want.forEach((v, c) =>
+    assert.ok(Math.abs(rgba[(y * w + x) * 4 + c] - v) < 12, `frame ${i} at ${x},${y}`));
+  for (let i = 0; i < 16; i++) {
+    gif.decodeAndBlitFrameRGBA(i, rgba); // Frames build on the previous one, as in a viewer.
+    near(144, 144, color(i), i);
+    for (const [x, y] of [[5, 5], [144, 330], [24, 24], [263, 263]]) near(x, y, card, i);
+  }
+});
+
 test('rejects failed transformations, malformed JPEGs and incomplete grids for still fallback', async () => {
   await assert.rejects(canvasGif(media(new Response(null, { status: 503 })), stream));
   await assert.rejects(canvasGif(media(new Response('not a JPEG', { headers: { 'content-type': 'image/jpeg' } })), stream));

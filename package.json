@@ -12,7 +12,9 @@
     "wrangler": "4.175.0"
   },
   "dependencies": {
+    "@cf-wasm/resvg": "^0.5.1",
     "gifenc": "^1.0.3",
+    "image-size": "^2.4.0",
     "jpeg-js": "^0.4.4"
   }
 }

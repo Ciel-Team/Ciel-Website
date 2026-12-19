@@ -1,6 +1,6 @@
 import { linkLanding, playerAvailability, webDestination, webRoute } from "./ciel-links.js";
 import { resolvePreview } from "./share-preview.js";
-import { previewImage } from "./preview-image.js";
+import { cardImage, previewImage } from "./preview-image.js";
 
 // ciel.party: the site, and the landing for every link Ciel shares.
 //
@@ -193,7 +193,8 @@ export default {
     let path = url.pathname;
     while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
     if (path === "/.well-known/assetlinks.json") return assetLinks(env);
-    if (path === "/_ciel/canvas.gif") return previewImage(request, url, env.MEDIA, ctx);
+    if (path === "/_ciel/canvas.gif") return previewImage(request, url, env, ctx);
+    if (path === "/_ciel/card.png") return cardImage(request, url, env.ASSETS, ctx);
     if (path === "/_ciel/player-available") return playerAvailability(url);
     if (path === "/_ciel/open-web") {
       // An explicit click should navigate even if the automatic availability

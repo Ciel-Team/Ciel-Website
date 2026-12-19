@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
+import { cardUrl } from './share-preview.js';
 
 const origin = 'https://ciel.party';
 const cover = 'https://yt3.googleusercontent.com/album_art=w60-h60-l90-rj';
@@ -23,8 +24,11 @@ test('song, album and artist previews use the shared artwork before JavaScript r
     const image = art === cover ? cover.replace('w60-h60', 'w1200-h1200') : art;
     assert.ok(head.includes(`property="og:type" content="${type}"`), path);
     assert.ok(head.includes(`property="og:url" content="${origin + path}"`), path);
-    assert.ok(head.includes(`property="og:image" content="${image}"`), path);
-    assert.ok(head.includes(`name="twitter:image" content="${image}"`), path);
+    const kind = { 'music.song': 'song', 'music.album': 'album', profile: 'artist' }[type];
+    const poster = cardUrl({ art: image, kind, title: 'Earth & Sky', by: kind === 'artist' ? '' : 'Aria' }).replaceAll('&', '&amp;');
+    assert.ok(head.includes(`property="og:image" content="${poster}"`), path);
+    assert.ok(head.includes(`name="twitter:image" content="${poster}"`), path);
+    assert.match(head, /og:image:width" content="720"><meta property="og:image:height" content="960"/);
     assert.match(head, /property="og:title" content="Earth &amp; Sky/);
     assert.match(head, /name="twitter:card" content="summary_large_image"/);
     assert.ok(html.includes(`<img src="${image}"`));
@@ -85,11 +89,13 @@ test('old links resolve the exact song, album or artist for preview fetches and 
   assert.doesNotMatch(song, /otherItem01/);
   for (const id of ['UCartist', 'MPREb_album']) {
     const html = await page('/browse/' + id, {}, bot);
-    assert.ok(html.includes('Old ' + id) && html.includes(portrait));
+    assert.ok(html.includes('Old ' + id) && html.includes(encodeURIComponent(portrait)));
   }
   assert.match(await page('/channel/UCoffline', {}, bot), /ciel:\/\/open\?url=/);
   assert.equal(calls.length, 4);
   await page('/channel/UCreal', { title: 'Artist', art: portrait }, bot);
-  await page('/channel/UCreal', {}, { 'sec-fetch-mode': 'navigate', 'user-agent': 'Mozilla' });
-  assert.equal(calls.length, 4);
+  // Opening an old link in a browser needs its artwork for the page.
+  const opened = await page('/channel/UCreal', {}, { 'sec-fetch-mode': 'navigate', 'user-agent': 'Mozilla' });
+  assert.match(opened, /<h1>Old UCreal<\/h1>/);
+  assert.equal(calls.length, 5);
 });

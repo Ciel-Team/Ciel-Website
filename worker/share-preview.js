@@ -103,25 +103,42 @@ async function findClip(item) {
   return null;
 }
 
-/** Keep normal app launches immediate. Link preview fetches may fill in missing fields and probe Canvas. */
+/** Only probe for video when unfurling a link. Old links also need art on the interactive screen. */
 export async function resolvePreview(request, url, route, media, ctx) {
   const item = previewItem(url, route);
   if (!item) return null;
   // Avoid propagating metadata into Android intents, nested protocol URLs and browser fallbacks.
   for (const key of ['title', 'by', 'art', 'album', 'clip', 'kind']) url.searchParams.delete(key);
-  if (request.headers.get('sec-fetch-mode') === 'navigate') return item;
+  const navigating = request.headers.get('sec-fetch-mode') === 'navigate';
   const [info, clip] = await Promise.all([
     (item.title && item.art) || !request.headers.has('user-agent') ? null : catalogue(item, ctx).catch(() => null),
-    media ? findClip(item).catch(() => null) : null,
+    media && !navigating ? findClip(item).catch(() => null) : null,
   ]);
   item.title ||= info?.title;
   item.by ||= info?.by;
   item.art ||= info?.art;
-  if (clip) {
-    const query = new URLSearchParams({ src: clip, art: stillImage(item) });
-    item.gif = `${SITE}/_ciel/canvas.gif?${query}`;
-  }
+  const card = cardFields(item);
+  if (card) item.poster = cardUrl(card);
+  if (clip) item.gif = cardUrl(card || { art: stillImage(item) }, clip);
   return item;
+}
+
+// Characters in the bundled DM Sans. Other scripts would be missing from the image, so those links keep the plain cover.
+const drawable = /^[ -~\u00a0-\u00ac\u00ae-\u0107\u010a-\u011b\u011e-\u0123\u0126-\u0133\u0136\u0137\u0139-\u0148\u014a-\u015b\u015e-\u0165\u0168-\u017e\u0218-\u021b\u1e80-\u1e85\u1e9e\u1ef2\u1ef3\u2013\u2014\u2018-\u201a\u201c-\u201e\u2020-\u2022\u2026\u20ac\u2122]*$/;
+
+// Normalize again at the public image endpoints. Only these fields affect rendered pixels.
+export function cardFields({ art, kind, title, by }) {
+  const image = coverUrl(art);
+  const heading = label(title).normalize('NFC');
+  const credit = kind === 'artist' ? '' : label(by).normalize('NFC');
+  if (!image || !Object.hasOwn(types, kind) || !heading || !drawable.test(heading + credit)) return null;
+  return { art: image, kind, title: heading, by: credit };
+}
+
+export function cardUrl(fields, clip = null) {
+  const params = new URLSearchParams(fields);
+  if (clip) params.set('src', clip);
+  return `${SITE}/_ciel/${clip ? 'canvas.gif' : 'card.png'}?${params}`;
 }
 
 const stillImage = item => item.art || (item.kind === 'song'
@@ -132,7 +149,7 @@ export function previewHead(item, escape) {
   const label = item.kind[0].toUpperCase() + item.kind.slice(1);
   const title = escape(item.title || label);
   const description = escape(`${label}${item.by ? ' by ' + item.by : ''} on Ciel`);
-  const art = escape(stillImage(item));
+  const art = escape(item.poster || stillImage(item));
   const alt = item.kind === 'artist' ? `Artist artwork for ${title}` : `Cover art for ${title}`;
   return `<title>${title} on Ciel</title>
 <link rel="canonical" href="${escape(item.canonical)}">
@@ -144,8 +161,10 @@ export function previewHead(item, escape) {
 <meta property="og:description" content="${description}">
 ${item.gif ? `<meta property="og:image" content="${escape(item.gif)}">
 <meta property="og:image:type" content="image/gif">
+${item.poster ? '<meta property="og:image:width" content="288"><meta property="og:image:height" content="384">' : ''}
 <meta property="og:image:alt" content="${alt}">
 ` : ''}<meta property="og:image" content="${art}">
+${item.poster ? '<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="720"><meta property="og:image:height" content="960">' : ''}
 <meta property="og:image:alt" content="${alt}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${title}">

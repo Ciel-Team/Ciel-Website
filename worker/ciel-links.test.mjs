@@ -44,7 +44,7 @@ test('checks only the trusted web player and reports unavailable routes', async 
 });
 
 async function simulateLanding(available, hidden = false, skip = false) {
-  const response = linkLanding(new URL('https://ciel.party/watch?v=abcdefghijk' + (skip ? '&ciel_fallback=web' : '')), 'intent://example');
+  const response = linkLanding(new URL('https://ciel.party/playlist?list=PL123' + (skip ? '&ciel_fallback=web' : '')), 'intent://example');
   const html = await response.text();
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   let scheduled, destination, launched, checked = false;
@@ -59,10 +59,10 @@ async function simulateLanding(available, hidden = false, skip = false) {
   return { destination, launched, checked };
 }
 
-test('tries desktop first, then web, then home when the player is unavailable', async () => {
+test('nonmusic handoffs still try desktop, then web, then home when the player is unavailable', async () => {
   const web = await simulateLanding(true);
   assert.match(web.launched, /^ciel:\/\/open\?url=/);
-  assert.equal(web.destination, 'https://web.ciel.party/watch?v=abcdefghijk');
+  assert.equal(web.destination, 'https://web.ciel.party/playlist/PL123');
   const home = await simulateLanding(false);
   assert.equal(home.destination, 'https://ciel.party/');
   const opened = await simulateLanding(true, true);
@@ -70,11 +70,11 @@ test('tries desktop first, then web, then home when the player is unavailable', 
   assert.equal(opened.destination, undefined);
   const webOnly = await simulateLanding(true, false, true);
   assert.equal(webOnly.launched, undefined);
-  assert.equal(webOnly.destination, 'https://web.ciel.party/watch?v=abcdefghijk');
+  assert.equal(webOnly.destination, 'https://web.ciel.party/playlist/PL123');
 });
 
-test('browser link still navigates after the desktop prompt stopped the fallback', async () => {
-  const html = await (await linkLanding(new URL('https://ciel.party/watch?v=O-7oIwVtT_E'), 'intent://example')).text();
+test('a playlist browser link still navigates after the desktop prompt stopped the fallback', async () => {
+  const html = await (await linkLanding(new URL('https://ciel.party/playlist?list=PL123'), 'intent://example')).text();
   const href = html.match(/<a id="browser" href="([^"]+)"/)[1];
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   const windowEvents = {}, documentEvents = {}, linkEvents = {};
@@ -96,7 +96,76 @@ test('browser link still navigates after the desktop prompt stopped the fallback
   assert.equal(prevented, false);
   const target = new URL(href, 'https://ciel.party');
   assert.equal(target.pathname, '/_ciel/open-web');
-  assert.equal(target.searchParams.get('url'), 'https://ciel.party/watch?v=O-7oIwVtT_E');
+  assert.equal(target.searchParams.get('url'), 'https://ciel.party/playlist?list=PL123');
+});
+
+test('music pages show one vertical cover, title, credits and working card controls', async () => {
+  for (const [path, kind, byline] of [
+    ['/watch?v=abcdefghijk', 'song', 'Aria &amp; Co'],
+    ['/browse/MPREb_album', 'album', 'Aria &amp; Co'],
+    ['/channel/UC123', 'artist', 'Artist'],
+  ]) {
+    const canonical = 'https://ciel.party' + path;
+    const html = await linkLanding(new URL(canonical), 'intent://test', {
+      kind, title: 'Echo & <Test>', by: kind === 'artist' ? '' : 'Aria & Co',
+      canonical, art: 'https://lh3.googleusercontent.com/sleeve', poster: 'https://ciel.party/_ciel/card.png?kind=' + kind,
+    }).text();
+    assert.match(html, /<main class="music">/);
+    assert.match(html, /<h1>Echo &amp; &lt;Test&gt;<\/h1>/);
+    assert.ok(html.includes('class="byline" dir="auto">' + byline));
+    assert.match(html, /class="sleeve">[\s\S]*?<img src="https:\/\/lh3.googleusercontent.com\/sleeve"/);
+    assert.match(html, /id="save" href="\/_ciel\/card.png\?kind=\w+" download=/);
+    assert.match(html, /id="open" href="ciel:\/\/open\?url=/);
+    assert.match(html, /id="browser" href="\/_ciel\/open-web\?url=/);
+    assert.doesNotMatch(html, /Ciel home|Opening in Ciel|player-available|location.replace\(/);
+  }
+});
+
+async function musicPage({ android = false, fallback = false, share } = {}) {
+  const url = new URL('https://ciel.party/watch?v=abcdefghijk&title=Night&art=https%3A%2F%2Fi.scdn.co%2Fcover');
+  if (fallback) url.searchParams.set('ciel_fallback', 'web');
+  const html = await (await worker.fetch(new Request(url), {}, {})).text();
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const nodes = {};
+  const getElementById = id => nodes[id] ??= {
+    setAttribute(key, value) { this[key] = value; },
+    addEventListener(key, handler) { this[key] = handler; },
+  };
+  const launches = [], copied = [];
+  runInNewContext(script, {
+    URL, encodeURIComponent,
+    document: { getElementById, title: 'Night on Ciel' },
+    navigator: { userAgent: android ? 'Android' : 'Windows', share, clipboard: {
+      writeText: async url => copied.push(url),
+    } },
+    location: { get href() { return url.href; }, set href(value) { launches.push(value); } },
+    setTimeout() {}, clearTimeout() {},
+  });
+  return { launches, copied, url, nodes };
+}
+
+test('music links try the app once, stay on the page, and copy the original metadata', async () => {
+  const { launches, copied, url, nodes } = await musicPage();
+  assert.deepEqual(launches, ['ciel://open?url=' + encodeURIComponent('https://ciel.party/watch?v=abcdefghijk')]);
+  await nodes.share.click();
+  assert.deepEqual(copied, [url.href]);
+  assert.match(nodes.status.textContent, /copied/i);
+});
+
+test('Android retains artwork in the browser fallback without looping or leaking it to the app', async () => {
+  const { launches, url } = await musicPage({ android: true });
+  assert.equal(launches.length, 1);
+  assert.match(launches[0], /^intent:\/\/ciel.party\/watch\?v=abcdefghijk#Intent/);
+  const fallback = new URL(decodeURIComponent(launches[0].match(/browser_fallback_url=([^;]+)/)[1]));
+  assert.equal(fallback.searchParams.get('ciel_fallback'), 'web');
+  assert.equal(fallback.searchParams.get('art'), url.searchParams.get('art'));
+  let shared;
+  const returned = await musicPage({ android: true, fallback: true, share: async data => { shared = data; } });
+  assert.deepEqual(returned.launches, []);
+  assert.match(returned.nodes.open.href, /^intent:\/\//);
+  await returned.nodes.share.click();
+  assert.equal(shared.url, url.href);
+  assert.deepEqual(returned.copied, []);
 });
 
 test('the site serves handoffs for every shared link and rejects unsafe web redirects', async () => {

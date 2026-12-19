@@ -1,4 +1,5 @@
 import { previewHead, previewItem } from './share-preview.js';
+import { musicView } from './share-view.js';
 
 /** Public links shared by Ciel and the desktop/browser handoff. */
 const idPattern = /^[A-Za-z0-9_-]{1,200}$/;
@@ -86,22 +87,20 @@ if (/Android/i.test(navigator.userAgent) && ${js(url.searchParams.get('ciel_fall
   const browserUrl = '/_ciel/open-web?url=' + encodeURIComponent(publicUrl);
   const skipApp = url.searchParams.get('ciel_fallback') === 'web';
   const item = preview ?? previewItem(url, route);
-  const art = item?.art
-    ? `<img src="${escape(item.art)}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true">` : '';
-  const heading = item?.title
-    ? `<h1>${escape(item.title)}</h1><p>${item.by ? escape(item.by) + ' · ' : ''}Opening in Ciel…</p>`
-    : '<h1>Open in Ciel</h1><p>Opening your link…</p>';
+  if (item) {
+    const html = musicView(item, { appUrl, webUrl, browserUrl, androidIntent, skipApp }, escape, js);
+    return new Response(html, { headers });
+  }
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 ${previewHead(item, escape)}
 <style>
 body{background:#10131b;color:#fff;font:16px system-ui;display:grid;place-items:center;min-height:100vh;margin:0}
 main{text-align:center;padding:2rem 1rem;max-width:38rem;min-width:0;overflow-wrap:anywhere}
-img{max-width:min(100%,24rem);max-height:36vh;border-radius:1rem;box-shadow:0 12px 48px #0006}
 h1{margin:1.2rem 0 .35rem;font-size:clamp(1.5rem,5vw,2rem)}p{margin:0 0 1.5rem;color:#c4cee1}
 a{display:inline-block;margin:.4rem;padding:.8rem 1.2rem;border:1px solid #8794af;border-radius:2rem;color:inherit;text-decoration:none}
 a:first-of-type{background:#fff;color:#111}
 </style></head>
-<body><main>${art}${heading}
+<body><main><h1>Open in Ciel</h1><p>Opening your link…</p>
 <a href="${escape(appUrl)}">Open desktop app</a><a id="browser" href="${escape(browserUrl)}">Continue in browser</a><a href="${HOME}">Ciel home</a></main>
 <script>
 (() => {
