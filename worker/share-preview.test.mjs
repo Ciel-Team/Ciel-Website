@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
-import { cardUrl } from './share-preview.js';
 
 const origin = 'https://ciel.party';
 const cover = 'https://yt3.googleusercontent.com/album_art=w60-h60-l90-rj';
@@ -24,13 +23,12 @@ test('song, album and artist previews use the shared artwork before JavaScript r
     const image = art === cover ? cover.replace('w60-h60', 'w1200-h1200') : art;
     assert.ok(head.includes(`property="og:type" content="${type}"`), path);
     assert.ok(head.includes(`property="og:url" content="${origin + path}"`), path);
-    const kind = { 'music.song': 'song', 'music.album': 'album', profile: 'artist' }[type];
-    const poster = cardUrl({ art: image, kind, title: 'Earth & Sky', by: kind === 'artist' ? '' : 'Aria' }).replaceAll('&', '&amp;');
-    assert.ok(head.includes(`property="og:image" content="${poster}"`), path);
-    assert.ok(head.includes(`name="twitter:image" content="${poster}"`), path);
-    assert.match(head, /og:image:width" content="720"><meta property="og:image:height" content="960"/);
+    const square = art === cover ? cover.replace('w60-h60', 'w640-h640') : art.replace('800x800bb', '640x640cc');
+    assert.ok(head.includes(`property="og:image" content="${square}"`), path);
+    assert.ok(head.includes(`name="twitter:image" content="${square}"`), path);
+    assert.match(head, /og:image:width" content="640"><meta property="og:image:height" content="640"/);
     assert.match(head, /property="og:title" content="Earth &amp; Sky/);
-    assert.match(head, /name="twitter:card" content="summary_large_image"/);
+    assert.match(head, /name="twitter:card" content="summary"/);
     assert.ok(html.includes(`<img src="${image}"`));
     assert.match(html, /<h1>Earth &amp; Sky<\/h1>/);
     if (type !== 'profile') assert.match(head, /Aria/);
@@ -71,7 +69,8 @@ test('old links resolve the exact song, album or artist for preview fetches and 
     const { videoId, browseId } = JSON.parse(options.body);
     if (videoId) {
       const contents = ['otherItem01', videoId].map(id => ({
-        playlistPanelVideoRenderer: { videoId: id, title: { runs: [{ text: id }] }, thumbnail: { thumbnails: [{ url: cover }] } },
+        playlistPanelVideoRenderer: { videoId: id, title: { runs: [{ text: id }] }, longBylineText: { runs: [{ text: 'Aria • Skylines • 2020' }] },
+          shortBylineText: { runs: [{ text: 'Aria' }] }, thumbnail: { thumbnails: [{ url: cover }] } },
       }));
       const musicQueueRenderer = { content: { playlistPanelRenderer: { contents } } };
       const tabs = [{ tabRenderer: { content: { musicQueueRenderer } } }];
@@ -79,7 +78,11 @@ test('old links resolve the exact song, album or artist for preview fetches and 
       return Response.json({ contents: { singleColumnMusicWatchNextResultsRenderer: { tabbedRenderer } } });
     }
     if (browseId === 'UCoffline') throw Error('offline');
-    return Response.json({ microformat: { microformatDataRenderer: {
+    return Response.json({ header: { musicImmersiveHeaderRenderer: { monthlyListenerCount: { runs: [{ text: '5M monthly audience' }] } } },
+      contents: { twoColumnBrowseResultsRenderer: { tabs: [{ tabRenderer: { content: { sectionListRenderer: { contents: [{ musicResponsiveHeaderRenderer: {
+        subtitle: { runs: [{ text: 'Album • 1997' }] }, secondSubtitle: { runs: [{ text: '12 songs • 54 minutes' }] },
+      } }] } } } }] } },
+      microformat: { microformatDataRenderer: {
       title: 'Old ' + browseId, thumbnail: { thumbnails: [{ url: portrait }] },
     } } });
   });
@@ -87,15 +90,20 @@ test('old links resolve the exact song, album or artist for preview fetches and 
   const song = await page('/watch?v=abcdefghijk', {}, bot);
   assert.match(song, /property="og:title" content="abcdefghijk/);
   assert.doesNotMatch(song, /otherItem01/);
-  for (const id of ['UCartist', 'MPREb_album']) {
+  assert.match(song, /property="og:description" content="Aria · Skylines · Song · 2020"/);
+  for (const [id, details] of [['UCartist', 'Artist · 5M monthly audience'], ['MPREb_album', 'Album · 1997 · 12 songs']]) {
     const html = await page('/browse/' + id, {}, bot);
-    assert.ok(html.includes('Old ' + id) && html.includes(encodeURIComponent(portrait)));
+    assert.ok(html.includes(`property="og:description" content="${details}"`), id);
+    assert.ok(html.includes('Old ' + id) && html.includes(portrait));
   }
   assert.match(await page('/channel/UCoffline', {}, bot), /ciel:\/\/open\?url=/);
   assert.equal(calls.length, 4);
-  await page('/channel/UCreal', { title: 'Artist', art: portrait }, bot);
+  // App links already have a title and art. A chat app still needs the details, a browser does not.
+  await page('/channel/UCreal', { title: 'Artist', art: portrait }, { ...bot, 'sec-fetch-mode': 'navigate' });
+  assert.equal(calls.length, 4);
+  assert.match(await page('/browse/MPREb_app', { title: 'Mine', by: 'Aria', art: cover }, bot), /content="Aria · Album · 1997 · 12 songs"/);
   // Opening an old link in a browser needs its artwork for the page.
   const opened = await page('/channel/UCreal', {}, { 'sec-fetch-mode': 'navigate', 'user-agent': 'Mozilla' });
   assert.match(opened, /<h1>Old UCreal<\/h1>/);
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
 });

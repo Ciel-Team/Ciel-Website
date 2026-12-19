@@ -50,25 +50,37 @@ export function previewItem(url, route) {
   };
 }
 
+const isYear = /^\d{4}$/;
+const text = field => label(field?.runs?.map(run => run.text).join(''));
+
 // Older, ID-only links use the same public YouTube Music catalogue as the homepage.
 // Never use a neighbouring track in a radio queue as the cover for a song.
 function catalogueItem(data, { kind, id }) {
   if (kind !== 'song') {
     const info = data?.microformat?.microformatDataRenderer;
+    const header = data?.contents?.twoColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content
+      ?.sectionListRenderer?.contents?.[0]?.musicResponsiveHeaderRenderer;
+    const year = text(header?.subtitle).split(' • ').find(part => isYear.test(part));
+    const count = text(header?.secondSubtitle).split(' • ').find(part => /^\d+ songs?$/.test(part));
+    const audience = text(data?.header?.musicImmersiveHeaderRenderer?.monthlyListenerCount);
     return { title: label(info?.title), art: coverUrl(info?.thumbnail?.thumbnails?.at(-1)?.url, kind),
-      by: kind === 'album' ? label(info?.description?.split(' • ')[1]) : '' };
+      by: kind === 'album' ? label(info?.description?.split(' • ')[1]) : '',
+      details: kind === 'album' ? ['Album', year, count] : ['Artist', audience] };
   }
   const queue = data?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer
     ?.watchNextTabbedResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.musicQueueRenderer
     ?.content?.playlistPanelRenderer?.contents;
   const track = queue?.find(row => row.playlistPanelVideoRenderer?.videoId === id)?.playlistPanelVideoRenderer;
-  const text = (field) => label(field?.runs?.map(run => run.text).join(''));
+  // Songs read "Artist • Album • 2020". Videos have view counts there instead.
+  const credits = text(track?.longBylineText).split(' • ');
+  const released = credits.length === 3 && isYear.test(credits[2]);
   return { title: text(track?.title), by: text(track?.shortBylineText),
-    art: coverUrl(track?.thumbnail?.thumbnails?.at(-1)?.url, kind) };
+    art: coverUrl(track?.thumbnail?.thumbnails?.at(-1)?.url, kind),
+    details: released ? [credits[1], 'Song', credits[2]] : ['Song'] };
 }
 
 async function catalogue(item, ctx) {
-  const key = new Request(`${SITE}/_ciel/catalogue/${item.kind}/${item.id}`);
+  const key = new Request(`${SITE}/_ciel/catalogue/2/${item.kind}/${item.id}`);
   const cache = globalThis.caches?.default;
   const cached = await cache?.match(key);
   if (cached) return cached.json();
@@ -103,7 +115,10 @@ async function findClip(item) {
   return null;
 }
 
-/** Only probe for video when unfurling a link. Old links also need art on the interactive screen. */
+/**
+ * Chat apps get the full details line. Opening a link only needs a lookup when its title or art is missing.
+ * Only Discord animates a GIF in a preview, so other apps never wait for the Canvas lookup.
+ */
 export async function resolvePreview(request, url, route, media, ctx) {
   const item = previewItem(url, route);
   if (!item) return null;
@@ -111,15 +126,16 @@ export async function resolvePreview(request, url, route, media, ctx) {
   for (const key of ['title', 'by', 'art', 'album', 'clip', 'kind']) url.searchParams.delete(key);
   const navigating = request.headers.get('sec-fetch-mode') === 'navigate';
   const [info, clip] = await Promise.all([
-    (item.title && item.art) || !request.headers.has('user-agent') ? null : catalogue(item, ctx).catch(() => null),
-    media && !navigating ? findClip(item).catch(() => null) : null,
+    (navigating && item.title && item.art) || !request.headers.has('user-agent') ? null : catalogue(item, ctx).catch(() => null),
+    media && /Discordbot/i.test(request.headers.get('user-agent')) ? findClip(item).catch(() => null) : null,
   ]);
   item.title ||= info?.title;
   item.by ||= info?.by;
   item.art ||= info?.art;
+  item.details = info?.details?.filter(Boolean);
   const card = cardFields(item);
   if (card) item.poster = cardUrl(card);
-  if (clip) item.gif = cardUrl(card || { art: stillImage(item) }, clip);
+  if (clip) item.gif = cardUrl({ art: squareCover(item).url }, clip);
   return item;
 }
 
@@ -144,12 +160,22 @@ export function cardUrl(fields, clip = null) {
 const stillImage = item => item.art || (item.kind === 'song'
   ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : `${SITE}/assets/ciel-social-card.webp`);
 
+// Chat apps crop anything but a square, and some skip large files. Spotify uses 640 px covers too.
+function squareCover(item) {
+  const url = stillImage(item);
+  const square = url
+    .replace(/^(https:\/\/\w+\.(?:googleusercontent|ggpht)\.com\/.*)=w\d+-h\d+[^/]*$/, `$1=w640-h640${item.kind === 'artist' ? '-p' : ''}-l90-rj`)
+    .replace(/^(https:\/\/is\d+-ssl\.mzstatic\.com\/.*)\/\d+x\d+bb\.(jpg|png)$/i, '$1/640x640cc.$2');
+  return { url: square, sized: square !== url || /[=/]w?640(-h|x)640/.test(url) };
+}
+
 export function previewHead(item, escape) {
   if (!item) return '<title>Open Ciel</title>';
   const label = item.kind[0].toUpperCase() + item.kind.slice(1);
   const title = escape(item.title || label);
-  const description = escape(`${label}${item.by ? ' by ' + item.by : ''} on Ciel`);
-  const art = escape(item.poster || stillImage(item));
+  const description = escape([item.by, ...(item.details || [label])].filter(Boolean).join(' · '));
+  const cover = squareCover(item);
+  const art = escape(cover.url);
   const alt = item.kind === 'artist' ? `Artist artwork for ${title}` : `Cover art for ${title}`;
   return `<title>${title} on Ciel</title>
 <link rel="canonical" href="${escape(item.canonical)}">
@@ -161,12 +187,12 @@ export function previewHead(item, escape) {
 <meta property="og:description" content="${description}">
 ${item.gif ? `<meta property="og:image" content="${escape(item.gif)}">
 <meta property="og:image:type" content="image/gif">
-${item.poster ? '<meta property="og:image:width" content="288"><meta property="og:image:height" content="384">' : ''}
+<meta property="og:image:width" content="240"><meta property="og:image:height" content="240">
 <meta property="og:image:alt" content="${alt}">
 ` : ''}<meta property="og:image" content="${art}">
-${item.poster ? '<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="720"><meta property="og:image:height" content="960">' : ''}
+${cover.sized ? '<meta property="og:image:width" content="640"><meta property="og:image:height" content="640">' : ''}
 <meta property="og:image:alt" content="${alt}">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${art}">

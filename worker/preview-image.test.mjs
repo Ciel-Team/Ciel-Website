@@ -21,22 +21,31 @@ const watch = origin + '/watch?v=abcdefghijk&title=Song&art=' + encodeURICompone
 test('checks the public song then album, or uses a matched lyrics clip without a lookup', async t => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (src, options) => {
+    if (options.method === 'POST') throw Error('offline');
     calls.push(src);
     assert.equal(options.method, 'HEAD');
     assert.equal(options.redirect, 'manual');
     return new Response(null, { status: src.includes('/album/') ? 200 : 404, headers: { 'content-type': 'video/mp4' } });
   });
+  const gif = src => cardUrl({ art: cover }, src);
   const page = async (url, env = { MEDIA: {} }) => (await worker.fetch(request(url), env, {})).text();
   const images = html => [...html.matchAll(/property="og:image" content="([^"]*)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
-  assert.deepEqual(images(await page(watch + '&clip=' + encodeURIComponent(spotify))), [imageUrl(spotify), poster]);
-  assert.deepEqual(images(await page(watch, {})), [poster]);
+  assert.deepEqual(images(await page(watch + '&clip=' + encodeURIComponent(spotify))), [gif(spotify), cover]);
+  assert.deepEqual(images(await page(watch, {})), [cover]);
   assert.equal(calls.length, 0);
   const album = 'https://listen.ciel.party/canvas/album/MPREb_123.mp4';
-  assert.deepEqual(images(await page(watch + '&album=MPREb_123')), [imageUrl(album), poster]);
+  assert.deepEqual(images(await page(watch + '&album=MPREb_123')), [gif(album), cover]);
   assert.deepEqual(calls, ['https://listen.ciel.party/canvas/song/abcdefghijk.mp4', album]);
-  assert.deepEqual(images(await page(watch + '&clip=https://untrusted.test/x.mp4')), [poster]);
-  assert.deepEqual(images(await page(watch.replace('/watch?v=abcdefghijk&', '/channel/UC123?'))), [cardUrl({ ...song, kind: 'artist' })]);
+  assert.deepEqual(images(await page(watch + '&clip=https://untrusted.test/x.mp4')), [cover]);
+  assert.deepEqual(images(await page(watch.replace('/watch?v=abcdefghijk&', '/channel/UC123?'))), [cover]);
   assert.equal(calls.at(-1), 'https://listen.ciel.party/canvas/artist/UC123.mp4');
+  // Other chat apps show one frame, so they get the cover without waiting for a clip.
+  const before = calls.length;
+  for (const agent of ['WhatsApp/2.23', 'Twitterbot/1.0', 'facebookexternalhit/1.1']) {
+    const res = await worker.fetch(new Request(watch + '&clip=' + encodeURIComponent(spotify), { headers: { 'user-agent': agent } }), { MEDIA: {} }, {});
+    assert.deepEqual(images(await res.text()), [cover]);
+  }
+  assert.equal(calls.length, before);
 });
 
 test('serves a vertical card GIF and caches it per clip and card text', async t => {
