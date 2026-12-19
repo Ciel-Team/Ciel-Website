@@ -34,7 +34,7 @@ Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where 
 
 Source: https://ciel.party/
 
-A listening space by Haze
+A listening space by Haze & 0xsynix
 
 ## Music, in your element.
 
