@@ -4,7 +4,7 @@ import jpeg from 'jpeg-js';
 import { GifReader } from 'omggif';
 import { readFileSync } from 'node:fs';
 import worker from './worker.js';
-import { cardFields, cardUrl, jpegCard } from './share-preview.js';
+import { cardFields, cardUrl } from './share-preview.js';
 
 const origin = 'https://ciel.party';
 const cover = 'https://i.scdn.co/image/album';
@@ -27,23 +27,23 @@ test('checks the public song then album, or uses a matched lyrics clip without a
     assert.equal(options.redirect, 'manual');
     return new Response(null, { status: src.includes('/album/') ? 200 : 404, headers: { 'content-type': 'video/mp4' } });
   });
-  const still = jpegCard(poster);
+  const gif = src => cardUrl({ art: cover }, src);
   const page = async (url, env = { MEDIA: {} }) => (await worker.fetch(request(url), env, {})).text();
   const images = html => [...html.matchAll(/property="og:image" content="([^"]*)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
-  assert.deepEqual(images(await page(watch + '&clip=' + encodeURIComponent(spotify))), [imageUrl(spotify)]);
-  assert.deepEqual(images(await page(watch, {})), [still]);
+  assert.deepEqual(images(await page(watch + '&clip=' + encodeURIComponent(spotify))), [gif(spotify), cover]);
+  assert.deepEqual(images(await page(watch, {})), [cover]);
   assert.equal(calls.length, 0);
   const album = 'https://listen.ciel.party/canvas/album/MPREb_123.mp4';
-  assert.deepEqual(images(await page(watch + '&album=MPREb_123')), [imageUrl(album)]);
+  assert.deepEqual(images(await page(watch + '&album=MPREb_123')), [gif(album), cover]);
   assert.deepEqual(calls, ['https://listen.ciel.party/canvas/song/abcdefghijk.mp4', album]);
-  assert.deepEqual(images(await page(watch + '&clip=https://untrusted.test/x.mp4')), [still]);
-  assert.deepEqual(images(await page(watch.replace('/watch?v=abcdefghijk&', '/channel/UC123?'))), [still.replace('kind=song', 'kind=artist')]);
+  assert.deepEqual(images(await page(watch + '&clip=https://untrusted.test/x.mp4')), [cover]);
+  assert.deepEqual(images(await page(watch.replace('/watch?v=abcdefghijk&', '/channel/UC123?'))), [cover]);
   assert.equal(calls.at(-1), 'https://listen.ciel.party/canvas/artist/UC123.mp4');
-  // Other chat apps show one frame, so they get a still without waiting for a clip.
+  // Other chat apps show one frame, so they get the cover without waiting for a clip.
   const before = calls.length;
   for (const agent of ['WhatsApp/2.23', 'Twitterbot/1.0', 'facebookexternalhit/1.1']) {
     const res = await worker.fetch(new Request(watch + '&clip=' + encodeURIComponent(spotify), { headers: { 'user-agent': agent } }), { MEDIA: {} }, {});
-    assert.deepEqual(images(await res.text()), [agent.startsWith('Twitterbot') ? cover : still]);
+    assert.deepEqual(images(await res.text()), [cover]);
   }
   assert.equal(calls.length, before);
 });
@@ -80,7 +80,7 @@ test('serves a vertical card GIF and caches it per clip and card text', async t 
   assert.equal(download.mock.callCount(), 2);
 });
 
-test('serves a vertical PNG or JPEG card, or the plain cover when it cannot be drawn', async t => {
+test('serves a vertical PNG card, or the plain cover when it cannot be drawn', async t => {
   const download = t.mock.method(globalThis, 'fetch', async () => jpegCover());
   const get = fields => worker.fetch(request(cardUrl(fields)), { ASSETS }, { waitUntil() {} });
   const response = await get({ ...song, title: 'A very long title that cannot possibly fit on a single line of the card' });
@@ -88,24 +88,18 @@ test('serves a vertical PNG or JPEG card, or the plain cover when it cannot be d
   const png = Buffer.from(await response.arrayBuffer());
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [720, 960]);
 
-  const small = await worker.fetch(request(jpegCard(poster)), { ASSETS }, { waitUntil() {} });
-  assert.equal(small.headers.get('content-type'), 'image/jpeg');
-  const { width, height } = jpeg.decode(new Uint8Array(await small.arrayBuffer()));
-  assert.deepEqual([width, height], [720, 960]);
-
   // DM Sans has no glyphs for these, so a card would have blank text.
-  for (const title of ['夜に駆ける', 'أنت عمري', '💔']) {
+  for (const title of ['夜に駆ける', 'أنت عمري', 'Love 💔']) {
     assert.equal(cardFields({ ...song, title }), null);
     assert.equal((await get({ ...song, title })).headers.get('location'), cover);
   }
-  assert.equal(cardFields({ ...song, title: 'Chill ☀️ Été 👩🏽‍🚀 Mix™ 🇫🇷' }).title, 'Chill Été Mix™');
   assert.ok(cardFields({ ...song, title: 'Beyonce\u0301 – Déjà Vu “Živé”…' }));
-  assert.equal(download.mock.callCount(), 2);
+  assert.equal(download.mock.callCount(), 1);
   download.mock.mockImplementation(async () => new Response(null, { status: 404 }));
   assert.equal((await get(song)).headers.get('location'), cover);
   const spoofed = await get({ ...song, art: 'https://example.org/x.jpg' });
   assert.equal(spoofed.headers.get('location'), origin + '/assets/ciel-social-card.webp');
-  assert.equal(download.mock.callCount(), 3);
+  assert.equal(download.mock.callCount(), 2);
 });
 
 test('only permitted MP4 paths are fetched, with a still fallback on errors or oversized videos', async t => {

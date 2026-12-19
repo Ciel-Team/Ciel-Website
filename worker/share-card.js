@@ -1,6 +1,5 @@
 import { Resvg } from '@cf-wasm/resvg';
 import { imageSize } from 'image-size';
-import encode from 'jpeg-js/lib/encoder.js';
 
 // Both the PNG and the GIF use the same 720 × 960 layout. At GIF size the
 // 600-pixel artwork slot is exactly one 240-pixel tile of the Canvas sheet.
@@ -107,7 +106,7 @@ function line(text, font, y, size, minimum, weight, opacity = 1) {
 const image = `<image xlink:href="${coverRef}" width="600" height="600" preserveAspectRatio="xMidYMid slice"/>`;
 
 /** A static share returns PNG bytes. For a looping Canvas, return the fixed RGBA frame instead. */
-export async function renderCard(card, assets, sheet = null, jpeg = false) {
+export async function renderCard(card, assets, sheet = null) {
   const [{ font, mark }, cover] = await Promise.all([branding(assets), sheet ? null : artwork(card.art)]);
   const sample = sheet || await raster(
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="48" height="48" viewBox="0 0 600 600">${image}</svg>`,
@@ -127,6 +126,5 @@ export async function renderCard(card, assets, sheet = null, jpeg = false) {
     ${line(subtitle, font, 795, 37, 28, 500, .84)}
     <g transform="translate(294 860) scale(.068)">${mark}</g>
     <text x="360" y="910" font-family="DM Sans" font-size="43" font-weight="800" letter-spacing="-2" fill="white">Ciel</text>`;
-  const pixels = await raster(sheet ? svg(content, 288, 384) : svg(content), font, cover, !sheet && !jpeg);
-  return jpeg ? encode({ width: 720, height: 960, data: pixels }, 90).data : pixels;
+  return raster(sheet ? svg(content, 288, 384) : svg(content), font, cover, !sheet);
 }

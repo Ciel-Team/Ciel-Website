@@ -194,7 +194,7 @@ export default {
     while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
     if (path === "/.well-known/assetlinks.json") return assetLinks(env);
     if (path === "/_ciel/canvas.gif") return previewImage(request, url, env, ctx);
-    if (path === "/_ciel/card.png" || path === "/_ciel/card.jpg") return cardImage(request, url, env.ASSETS, ctx);
+    if (path === "/_ciel/card.png") return cardImage(request, url, env.ASSETS, ctx);
     if (path === "/_ciel/player-available") return playerAvailability(url);
     if (path === "/_ciel/open-web") {
       // An explicit click should navigate even if the automatic availability

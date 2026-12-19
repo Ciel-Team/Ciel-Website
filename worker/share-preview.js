@@ -146,24 +146,18 @@ export async function resolvePreview(request, url, route, media, ctx) {
   item.details = info?.details?.filter(Boolean);
   const card = cardFields(item);
   if (card) item.poster = cardUrl(card);
-  if (clip) item.gif = cardUrl(card || { art: squareCover(item).url }, clip);
-  // X crops tall images to a strip, so it keeps the square cover. Telegram's user agent also mentions TwitterBot.
-  item.square = /^Twitterbot/i.test(request.headers.get('user-agent'));
+  if (clip) item.gif = cardUrl({ art: squareCover(item).url }, clip);
   return item;
 }
 
 // Characters in the bundled DM Sans. Other scripts would be missing from the image, so those links keep the plain cover.
 const drawable = /^[ -~\u00a0-\u00ac\u00ae-\u0107\u010a-\u011b\u011e-\u0123\u0126-\u0133\u0136\u0137\u0139-\u0148\u014a-\u015b\u015e-\u0165\u0168-\u017e\u0218-\u021b\u1e80-\u1e85\u1e9e\u1ef2\u1ef3\u2013\u2014\u2018-\u201a\u201c-\u201e\u2020-\u2022\u2026\u20ac\u2122]*$/;
 
-// The font has no emoji either, but a title still reads well without them.
-const cardText = value => label(value).normalize('NFC')
-  .replace(/(?![©®™])[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}]|[\u200d\ufe0f\u20e3]/gu, '').replace(/ +/g, ' ').trim();
-
 // Normalize again at the public image endpoints. Only these fields affect rendered pixels.
 export function cardFields({ art, kind, title, by }) {
   const image = coverUrl(art);
-  const heading = cardText(title);
-  const credit = kind === 'artist' ? '' : cardText(by);
+  const heading = label(title).normalize('NFC');
+  const credit = kind === 'artist' ? '' : label(by).normalize('NFC');
   if (!image || !Object.hasOwn(types, kind) || !heading || !drawable.test(heading + credit)) return null;
   return { art: image, kind, title: heading, by: credit };
 }
@@ -174,12 +168,10 @@ export function cardUrl(fields, clip = null) {
   return `${SITE}/_ciel/${clip ? 'canvas.gif' : 'card.png'}?${params}`;
 }
 
-export const jpegCard = poster => poster.replace('/card.png?', '/card.jpg?');
-
 const stillImage = item => item.art || (item.kind === 'song'
   ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : `${SITE}/assets/ciel-social-card.webp`);
 
-// For X, and for links without a card.
+// Chat apps crop anything but a square, and some skip large files. Spotify uses 640 px covers too.
 function squareCover(item) {
   const url = stillImage(item);
   const square = url
@@ -188,21 +180,13 @@ function squareCover(item) {
   return { url: square, sized: square !== url || /[=/]w?640(-h|x)640/.test(url) };
 }
 
-// The card is the preview image. Discord gets the moving card alone, since it shows every image it is given.
-function linkImage(item) {
-  if (item.gif) return { url: item.gif, size: item.poster ? [288, 384] : [240, 240], type: 'image/gif' };
-  if (item.poster && !item.square) return { url: jpegCard(item.poster), size: [720, 960], type: 'image/jpeg' };
-  const { url, sized } = squareCover(item);
-  return { url, size: sized && [640, 640] };
-}
-
 export function previewHead(item, escape) {
   if (!item) return '<title>Open Ciel</title>';
   const label = item.kind[0].toUpperCase() + item.kind.slice(1);
   const title = escape(item.title || label);
   const description = escape([item.by, ...(item.details || [label])].filter(Boolean).join(' · '));
-  const image = linkImage(item);
-  const art = escape(image.url);
+  const cover = squareCover(item);
+  const art = escape(cover.url);
   const alt = item.kind === 'artist' ? `Artist artwork for ${title}` : `Cover art for ${title}`;
   return `<title>${title} on Ciel</title>
 <link rel="canonical" href="${escape(item.canonical)}">
@@ -212,11 +196,14 @@ export function previewHead(item, escape) {
 <meta property="og:url" content="${escape(item.canonical)}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
-<meta property="og:image" content="${art}">
-${image.type ? `<meta property="og:image:type" content="${image.type}">` : ''}
-${image.size ? `<meta property="og:image:width" content="${image.size[0]}"><meta property="og:image:height" content="${image.size[1]}">` : ''}
+${item.gif ? `<meta property="og:image" content="${escape(item.gif)}">
+<meta property="og:image:type" content="image/gif">
+<meta property="og:image:width" content="240"><meta property="og:image:height" content="240">
 <meta property="og:image:alt" content="${alt}">
-<meta name="twitter:card" content="${image.type ? 'summary_large_image' : 'summary'}">
+` : ''}<meta property="og:image" content="${art}">
+${cover.sized ? '<meta property="og:image:width" content="640"><meta property="og:image:height" content="640">' : ''}
+<meta property="og:image:alt" content="${alt}">
+<meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${art}">

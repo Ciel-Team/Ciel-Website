@@ -1,6 +1,6 @@
 import { canvasGif } from './canvas-gif.js';
 import { renderCard } from './share-card.js';
-import { cardFields, cardUrl, coverUrl, jpegCard, publicClip } from './share-preview.js';
+import { cardFields, cardUrl, coverUrl, publicClip } from './share-preview.js';
 
 const cielClip = /^https:\/\/listen\.ciel\.party\/canvas\/(?:song\/[\w-]{11}|(?:album|artist)\/[\w-]{1,128})\.mp4$/;
 const maxBytes = 10 * 1024 * 1024;
@@ -23,18 +23,17 @@ const imageResponse = (body, type) => new Response(body, { headers: {
 } });
 const stillCover = url => coverUrl(url.searchParams.get('art')) || 'https://ciel.party/assets/ciel-social-card.webp';
 
-/** The vertical still card: PNG to save, or a JPEG small enough for chat apps. Anything it cannot draw redirects to the plain cover. */
+/** The vertical still card. Anything it cannot draw redirects to the plain cover. */
 export async function cardImage(request, url, assets, ctx) {
   if (!['GET', 'HEAD'].includes(request.method)) return methodNotAllowed();
   const card = cardFields(Object.fromEntries(url.searchParams));
   if (!card) return Response.redirect(stillCover(url), 302);
-  const jpeg = url.pathname.endsWith('.jpg');
-  const key = new Request(jpeg ? jpegCard(cardUrl(card)) : cardUrl(card));
+  const key = new Request(cardUrl(card));
   const cache = globalThis.caches?.default;
   try {
     const hit = await cache?.match(key);
     if (hit) return hit;
-    const image = imageResponse(await renderCard(card, assets, null, jpeg), jpeg ? 'image/jpeg' : 'image/png');
+    const image = imageResponse(await renderCard(card, assets), 'image/png');
     if (cache) ctx.waitUntil(cache.put(key, image.clone()));
     return image;
   } catch (error) {
