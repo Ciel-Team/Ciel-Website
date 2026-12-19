@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { cardFields, cardUrl, coverUrl, jpegCard } from './share-preview.js';
 import worker from './worker.js';
 
 const origin = 'https://ciel.party';
 const cover = 'https://yt3.googleusercontent.com/album_art=w60-h60-l90-rj';
 const portrait = 'https://is1-ssl.mzstatic.com/image/thumb/Artist/example/800x800bb.jpg';
+const cardTag = fields => `property="og:image" content="${jpegCard(cardUrl(cardFields({ ...fields, art: coverUrl(fields.art, fields.kind) }))).replaceAll('&', '&amp;')}"`;
 const page = async (path, params = {}, headers = {}) => {
   const url = new URL(path, origin);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
@@ -12,11 +14,11 @@ const page = async (path, params = {}, headers = {}) => {
 };
 
 test('song, album and artist previews use the shared artwork before JavaScript runs', async () => {
-  for (const [path, type, art] of [
-    ['/watch?v=abcdefghijk', 'music.song', cover],
-    ['/browse/MPREb_123', 'music.album', cover],
-    ['/channel/UC123', 'profile', portrait],
-    ['/browse/UC123', 'profile', portrait],
+  for (const [path, type, art, kind] of [
+    ['/watch?v=abcdefghijk', 'music.song', cover, 'song'],
+    ['/browse/MPREb_123', 'music.album', cover, 'album'],
+    ['/channel/UC123', 'profile', portrait, 'artist'],
+    ['/browse/UC123', 'profile', portrait, 'artist'],
   ]) {
     const html = await page(path, { title: 'Earth & Sky', by: 'Aria', art });
     const head = html.split('</head>')[0];
@@ -24,11 +26,17 @@ test('song, album and artist previews use the shared artwork before JavaScript r
     assert.ok(head.includes(`property="og:type" content="${type}"`), path);
     assert.ok(head.includes(`property="og:url" content="${origin + path}"`), path);
     const square = art === cover ? cover.replace('w60-h60', 'w640-h640') : art.replace('800x800bb', '640x640cc');
-    assert.ok(head.includes(`property="og:image" content="${square}"`), path);
-    assert.ok(head.includes(`name="twitter:image" content="${square}"`), path);
-    assert.match(head, /og:image:width" content="640"><meta property="og:image:height" content="640"/);
+    const tag = cardTag({ art, kind, title: 'Earth & Sky', by: 'Aria' });
+    assert.ok(head.includes(tag), path);
+    assert.ok(head.includes(tag.replace('property="og:', 'name="twitter:')), path);
+    assert.match(head, /og:image:width" content="720"><meta property="og:image:height" content="960"/);
+    // X crops tall images, so only X gets the square cover.
+    const x = await page(path, { title: 'Earth & Sky', by: 'Aria', art }, { 'user-agent': 'Twitterbot/1.0' });
+    assert.ok(x.includes(`name="twitter:image" content="${square}"`), path);
+    assert.match(x, /name="twitter:card" content="summary"/);
+    assert.ok((await page(path, { title: 'Earth & Sky', by: 'Aria', art }, { 'user-agent': 'TelegramBot (like TwitterBot)' })).includes(tag), path);
     assert.match(head, /property="og:title" content="Earth &amp; Sky/);
-    assert.match(head, /name="twitter:card" content="summary"/);
+    assert.match(head, /name="twitter:card" content="summary_large_image"/);
     assert.ok(html.includes(`<img src="${image}"`));
     assert.match(html, /<h1>Earth &amp; Sky<\/h1>/);
     if (type !== 'profile') assert.match(head, /Aria/);
@@ -81,20 +89,20 @@ test('playlist links show the name, creator, song count and cover', async (t) =>
     assert.ok(html.includes(`property="og:url" content="${origin + path}"`), path);
     assert.match(html, /property="og:title" content="Road Trip"/);
     assert.match(html, /property="og:description" content="Aria · Playlist · 1,327 songs"/);
-    assert.match(html, /property="og:image" content="https:\/\/yt3.googleusercontent.com\/mix=w640-h640-l90-rj"/);
+    assert.ok(html.includes(cardTag({ art, kind: 'playlist', title: 'Road Trip', by: 'Aria' })));
     assert.match(html, /<main class="music">[\s\S]*<h1>Road Trip<\/h1>/);
     assert.ok(html.includes('ciel://open?url=' + encodeURIComponent(origin + path)));
   }
   assert.deepEqual(asked, ['VLPL123', 'VLPL123']);
   art = 'https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=CKf-oay&rs=AMzJL3';
-  assert.ok((await page('/playlist?list=PL123', {}, bot)).includes(`property="og:image" content="${art.replace('&', '&amp;')}"`));
+  assert.ok((await page('/playlist?list=PL123', {}, bot)).includes(cardTag({ art, kind: 'playlist', title: 'Road Trip', by: 'Aria' })));
   // Private playlists rely on what the app put in the link. Public covers win over the app's stand-in.
   const hints = { title: 'Late night', by: 'haze', art: cover };
   const mine = await page('/playlist?list=PLprivate', hints, bot);
   assert.match(mine, /property="og:title" content="Late night"/);
   assert.match(mine, /property="og:description" content="haze · Playlist"/);
-  assert.ok(mine.includes('album_art=w640-h640'));
-  assert.ok((await page('/playlist?list=PL123', hints, bot)).includes('/pl_c/PL123/'));
+  assert.ok(mine.includes(cardTag({ ...hints, kind: 'playlist' })));
+  assert.ok((await page('/playlist?list=PL123', hints, bot)).includes(cardTag({ ...hints, art, kind: 'playlist' })));
   // Without those details they still open in the app.
   const hidden = await page('/playlist?list=PLprivate', {}, bot);
   assert.match(hidden, /property="og:title" content="Playlist"/);
