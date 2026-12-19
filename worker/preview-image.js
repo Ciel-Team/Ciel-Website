@@ -5,7 +5,8 @@ const cielClip = /^https:\/\/listen\.ciel\.party\/canvas\/(?:song\/[\w-]{11}|(?:
 const maxBytes = 10 * 1024 * 1024;
 
 async function convert(src, media, signal) {
-  const movie = await fetch(src, { redirect: 'error', signal });
+  // Workers supports manual redirects on the site's compatibility date. Reject 3xx via movie.ok.
+  const movie = await fetch(src, { redirect: 'manual', signal });
   const size = Number(movie.headers.get('content-length'));
   if (!movie.ok || !movie.body || !/^video\/mp4\b/i.test(movie.headers.get('content-type')) ||
       !(size > 0 && size <= maxBytes)) {
@@ -44,7 +45,8 @@ export async function previewImage(request, url, media, ctx) {
     } });
     if (cache) ctx.waitUntil(cache.put(key, image.clone()));
     return image;
-  } catch {
+  } catch (error) {
+    console.warn('Canvas GIF unavailable', error?.code ?? error?.message);
     return fallback();
   } finally {
     clearTimeout(timer);

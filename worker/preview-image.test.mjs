@@ -16,6 +16,7 @@ test('checks the public song then album, or uses a matched lyrics clip without a
   t.mock.method(globalThis, 'fetch', async (src, options) => {
     calls.push(src);
     assert.equal(options.method, 'HEAD');
+    assert.equal(options.redirect, 'manual');
     return new Response(null, { status: src.includes('/album/') ? 200 : 404, headers: { 'content-type': 'video/mp4' } });
   });
   const page = async (url, env = { MEDIA: {} }) => (await worker.fetch(request(url), env, {})).text();
@@ -41,7 +42,7 @@ test('serves a real GIF, reusing the cached conversion even when the fallback ar
   t.after(() => { if (previous) globalThis.caches = previous; else delete globalThis.caches; });
   const download = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, spotify);
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     return new Response('movie', { headers: { 'content-type': 'video/mp4', 'content-length': '5' } });
   });
   const MEDIA = {
@@ -77,6 +78,9 @@ test('only permitted MP4 paths are fetched, with a still fallback on errors or o
     'https://listen.ciel.party/canvas/artist/../../secret.mp4', 'https://listen.ciel.party.evil/canvas/song/abcdefghijk.mp4',
   ]) await fallback(src);
   assert.equal(download.mock.callCount(), 0);
+  await fallback(spotify);
+  assert.equal(env.MEDIA.input.mock.callCount(), 0);
+  download.mock.mockImplementation(async () => Response.redirect('https://example.org/other', 302));
   await fallback(spotify);
   assert.equal(env.MEDIA.input.mock.callCount(), 0);
   download.mock.mockImplementation(async () => new Response('mp4', {

@@ -28,7 +28,7 @@ export async function canvasGif(media, stream) {
   // The binding chooses the number of columns and may pad the last row.
   const columns = width / edge;
   if (width % edge || columns > frames || height !== Math.ceil(frames / columns) * edge) {
-    throw new Error('Unexpected Canvas spritesheet layout');
+    throw new Error(`Unexpected Canvas spritesheet layout: ${width}x${height}`);
   }
 
   // Quantizing the entire sheet once keeps colours stable between frames.

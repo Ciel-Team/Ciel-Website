@@ -63,6 +63,7 @@ test('old links resolve the exact song, album or artist for preview fetches and 
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push(url);
+    assert.equal(options.redirect, 'manual');
     const { videoId, browseId } = JSON.parse(options.body);
     if (videoId) {
       const contents = ['otherItem01', videoId].map(id => ({

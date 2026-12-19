@@ -74,7 +74,7 @@ async function catalogue(item, ctx) {
   if (cached) return cached.json();
   const song = item.kind === 'song';
   const response = await fetch(`https://music.youtube.com/youtubei/v1/${song ? 'next' : 'browse'}?prettyPrint=false`, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(1500),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(1500),
     headers: { 'content-type': 'application/json', origin: 'https://music.youtube.com' },
     body: JSON.stringify({
       context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20251201.01.00', hl: 'en', gl: 'US' } },
@@ -96,7 +96,7 @@ async function findClip(item) {
   if (item.album) candidates.push(`${CANVAS}/album/${item.album}.mp4`);
   const signal = AbortSignal.timeout(750);
   for (const src of candidates) {
-    const response = await fetch(src, { method: 'HEAD', redirect: 'error', signal,
+    const response = await fetch(src, { method: 'HEAD', redirect: 'manual', signal,
       cf: { cacheTtlByStatus: { '200': 1800, '404': 300 } } });
     if (response.ok && response.headers.get('content-type')?.startsWith('video/mp4')) return src;
   }
