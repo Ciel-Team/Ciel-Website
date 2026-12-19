@@ -4,6 +4,9 @@
   "main": "./worker/worker.js",
   "compatibility_date": "2026-12-01",
   "media": { "binding": "MEDIA" },
+  // Drawing a card needs more CPU time than a Worker request gets on the free plan. A Durable Object has 30 seconds.
+  "durable_objects": { "bindings": [{ "name": "CARDS", "class_name": "CardRenderer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CardRenderer"] }],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

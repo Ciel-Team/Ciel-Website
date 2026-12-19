@@ -1,6 +1,6 @@
 import { canvasGif } from './canvas-gif.js';
 import { renderCard } from './share-card.js';
-import { cardFields, cardUrl, coverUrl, publicClip } from './share-preview.js';
+import { cardFields, cardUrl, coverUrl, jpegCard, publicClip } from './share-preview.js';
 
 const cielClip = /^https:\/\/listen\.ciel\.party\/canvas\/(?:song\/[\w-]{11}|(?:album|artist)\/[\w-]{1,128})\.mp4$/;
 const maxBytes = 10 * 1024 * 1024;
@@ -23,17 +23,18 @@ const imageResponse = (body, type) => new Response(body, { headers: {
 } });
 const stillCover = url => coverUrl(url.searchParams.get('art')) || 'https://ciel.party/assets/ciel-social-card.webp';
 
-/** The vertical still card. Anything it cannot draw redirects to the plain cover. */
-export async function cardImage(request, url, assets, ctx) {
+/** The vertical still card: PNG to save, or a JPEG small enough for chat apps. Anything it cannot draw redirects to the plain cover. */
+async function cardImage(request, url, assets, ctx) {
   if (!['GET', 'HEAD'].includes(request.method)) return methodNotAllowed();
   const card = cardFields(Object.fromEntries(url.searchParams));
   if (!card) return Response.redirect(stillCover(url), 302);
-  const key = new Request(cardUrl(card));
+  const jpeg = url.pathname.endsWith('.jpg');
+  const key = new Request(jpeg ? jpegCard(cardUrl(card)) : cardUrl(card));
   const cache = globalThis.caches?.default;
   try {
     const hit = await cache?.match(key);
     if (hit) return hit;
-    const image = imageResponse(await renderCard(card, assets), 'image/png');
+    const image = imageResponse(await renderCard(card, assets, null, jpeg), jpeg ? 'image/jpeg' : 'image/png');
     if (cache) ctx.waitUntil(cache.put(key, image.clone()));
     return image;
   } catch (error) {
@@ -43,7 +44,7 @@ export async function cardImage(request, url, assets, ctx) {
 }
 
 // The image is requested separately by the chat client. Opening the shared link never transcodes a movie.
-export async function previewImage(request, url, { MEDIA: media, ASSETS: assets }, ctx) {
+async function previewImage(request, url, { MEDIA: media, ASSETS: assets }, ctx) {
   if (!['GET', 'HEAD'].includes(request.method)) return methodNotAllowed();
   const src = url.searchParams.get('src');
   const card = cardFields(Object.fromEntries(url.searchParams));
@@ -76,5 +77,29 @@ export async function previewImage(request, url, { MEDIA: media, ASSETS: assets 
     return fallback();
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** Draws the images, because a Worker request on the free plan has too little CPU time. It stores nothing. */
+export class CardRenderer {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  fetch(request) {
+    const url = new URL(request.url);
+    return url.pathname.startsWith('/_ciel/canvas.gif')
+      ? previewImage(request, url, this.env, this.ctx) : cardImage(request, url, this.env.ASSETS, this.ctx);
+  }
+}
+
+/** One object per image, so cards are drawn in parallel. If it fails or a limit is hit, the link still shows its cover. */
+export async function drawnImage(request, url, { CARDS: cards }) {
+  try {
+    return await cards.get(cards.idFromName(url.href)).fetch(request);
+  } catch (error) {
+    console.warn('Card renderer unavailable', error?.message);
+    return Response.redirect(stillCover(url), 302);
   }
 }
