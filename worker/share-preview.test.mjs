@@ -44,7 +44,7 @@ test('only ambiguous browse pages use the kind hint, with no change to the playe
   const album = await page('/browse/VLOLAK5uy_123', { title: 'Album', kind: 'album', art: cover });
   assert.match(album, /property="og:type" content="music.album"/);
   assert.match(await page('/channel/UC123', { kind: 'album' }), /property="og:type" content="profile"/);
-  for (const path of ['/playlist?list=PL123', '/browse/VLPL123', '/invite/123456', '/search?q=song', '/watch?v=no']) {
+  for (const path of ['/invite/123456', '/search?q=song', '/watch?v=no']) {
     assert.doesNotMatch(await page(path, { title: 'Spoof', kind: 'artist', art: cover }), /property="og:image"/);
   }
 });
@@ -52,13 +52,46 @@ test('only ambiguous browse pages use the kind hint, with no change to the playe
 test('preview hints cannot inject HTML, leak credentials or put a video in an image tag', async () => {
   for (const art of [
     'file:///local/art.jpg', 'https://yt3.googleusercontent.com.evil.test/x', 'https://user@i.scdn.co/abc',
-    'https://i.scdn.co:444/abc', 'https://i.scdn.co/abc?token=secret', 'https://resources.tidal.com/v.mp4',
+    'https://i.scdn.co:444/abc', 'https://i.ytimg.com/vi/x/hq720.jpg?sqp=a&rs=b&token=secret', 'https://i.scdn.co/abc?sqp=secret&rs=b', 'https://i.scdn.co/abc?token=secret', 'https://resources.tidal.com/v.mp4',
     'https://lh3.googleusercontent.com/' + 'x'.repeat(513),
   ]) {
     const html = await page('/watch?v=abcdefghijk', { title: '"><script>alert(1)</script>', art });
     assert.doesNotMatch(html, /<script>alert|secret|file:\/\/|evil\.test|v\.mp4/);
     assert.match(html, /property="og:image" content="https:\/\/i\.ytimg\.com\/vi\/abcdefghijk\/hqdefault.jpg"/);
   }
+});
+
+test('playlist links show the name, creator, song count and cover', async (t) => {
+  const asked = [];
+  let art = 'https://yt3.googleusercontent.com/mix=s1200';
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { browseId } = JSON.parse(options.body);
+    asked.push(browseId);
+    if (browseId === 'VLPLprivate') return new Response('{}', { status: 404 });
+    return Response.json({
+      microformat: { microformatDataRenderer: { title: 'Road Trip', description: 'Playlist • Aria', thumbnail: { thumbnails: [{ url: art }] } } },
+      contents: { twoColumnBrowseResultsRenderer: { tabs: [{ tabRenderer: { content: { sectionListRenderer: { contents: [{ musicResponsiveHeaderRenderer: {
+        subtitle: { runs: [{ text: 'Playlist • 2026' }] }, secondSubtitle: { runs: [{ text: '757K views • 1,327 tracks • 17 hours' }] },
+      } }] } } } }] } },
+    });
+  });
+  const bot = { 'user-agent': 'WhatsApp/2.23' };
+  for (const path of ['/playlist?list=PL123', '/browse/VLPL123']) {
+    const html = await page(path, {}, bot);
+    assert.ok(html.includes(`property="og:url" content="${origin + path}"`), path);
+    assert.match(html, /property="og:title" content="Road Trip"/);
+    assert.match(html, /property="og:description" content="Aria · Playlist · 1,327 songs"/);
+    assert.match(html, /property="og:image" content="https:\/\/yt3.googleusercontent.com\/mix=w640-h640-l90-rj"/);
+    assert.match(html, /<main class="music">[\s\S]*<h1>Road Trip<\/h1>/);
+    assert.ok(html.includes('ciel://open?url=' + encodeURIComponent(origin + path)));
+  }
+  assert.deepEqual(asked, ['VLPL123', 'VLPL123']);
+  art = 'https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=CKf-oay&rs=AMzJL3';
+  assert.ok((await page('/playlist?list=PL123', {}, bot)).includes(`property="og:image" content="${art.replace('&', '&amp;')}"`));
+  // Private playlists still open in the app.
+  const hidden = await page('/playlist?list=PLprivate', {}, bot);
+  assert.match(hidden, /property="og:title" content="Playlist"/);
+  assert.match(hidden, /id="open" href="ciel:/);
 });
 
 test('old links resolve the exact song, album or artist for preview fetches and fail open', async (t) => {

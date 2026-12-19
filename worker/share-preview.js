@@ -4,19 +4,20 @@ const imageHosts = new Set([
   'lh3.googleusercontent.com', 'yt3.googleusercontent.com', 'yt3.ggpht.com',
   'i.ytimg.com', 'img.youtube.com', 'i.scdn.co', 'resources.tidal.com',
 ]);
-const types = { song: 'music.song', album: 'music.album', artist: 'profile' };
+const types = { song: 'music.song', album: 'music.album', artist: 'profile', playlist: 'music.playlist' };
 const label = value => typeof value === 'string'
   ? value.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120).replace(/[\ud800-\udbff]$/, '') : '';
 
 // These links can be edited by anyone. Never reflect an arbitrary image, origin or signed URL.
 export function coverUrl(raw, kind) {
-  if (!raw || raw.length > 512 || !/^https:\/\/[^\s?#\\]+$/.test(raw)) return null;
+  // YouTube's own thumbnails can need their public size signature. No other query is allowed.
+  if (!raw || raw.length > 512 || !/^https:\/\/(?:[^\s?#\\]+|i\.ytimg\.com\/[^\s?#\\]+\?sqp=[\w%=-]+&rs=[\w%=-]+)$/.test(raw)) return null;
   let url;
   try { url = new URL(raw); } catch { return null; }
   if (url.port || url.username || url.password || !/^\/[\w~.%!=,/+()-]+$/.test(url.pathname)) return null;
   if (!imageHosts.has(url.hostname) && !/^is\d+-ssl\.mzstatic\.com$/.test(url.hostname)) return null;
   if (/\.(mp4|m3u8|webm|mov|m4v)$/i.test(url.pathname)) return null;
-  if ((kind === 'song' || kind === 'album') && /\.(googleusercontent|ggpht)\.com$/.test(url.hostname)) {
+  if (kind && kind !== 'artist' && /\.(googleusercontent|ggpht)\.com$/.test(url.hostname)) {
     // Same high-resolution square variant the player requests. Leave artist banners uncropped.
     url.pathname = url.pathname.replace(/=w\d+-h\d+[^/]*$/, '=w1200-h1200-l90-rj');
   }
@@ -41,8 +42,10 @@ export function previewItem(url, route) {
   if (kind === 'browse' && ['artist', 'album'].includes(q.get('kind'))) kind = q.get('kind');
   if (kind === 'playlist' && url.pathname.startsWith('/browse/VLOLAK') && q.get('kind') === 'album') kind = 'album';
   if (!Object.hasOwn(types, kind)) return null;
+  const path = url.pathname.replace(/\/+$/, '');
   return {
-    kind, id, canonical: SITE + (song ? route : url.pathname.replace(/\/+$/, '')),
+    kind, id: kind === 'playlist' ? id.replace(/^VL/, '') : id,
+    canonical: SITE + (song ? route : path === '/playlist' ? `/playlist?list=${id}` : path),
     title: label(q.get('title')), by: kind === 'artist' ? '' : label(q.get('by')),
     art: coverUrl(q.get('art'), kind),
     album: song && /^MPREb_[\w-]{1,122}$/.test(q.get('album')) ? q.get('album') : null,
@@ -61,11 +64,12 @@ function catalogueItem(data, { kind, id }) {
     const header = data?.contents?.twoColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content
       ?.sectionListRenderer?.contents?.[0]?.musicResponsiveHeaderRenderer;
     const year = text(header?.subtitle).split(' • ').find(part => isYear.test(part));
-    const count = text(header?.secondSubtitle).split(' • ').find(part => /^\d+ songs?$/.test(part));
+    const count = text(header?.secondSubtitle).split(' • ').find(part => /^[\d,]+ (song|track)s?$/.test(part));
     const audience = text(data?.header?.musicImmersiveHeaderRenderer?.monthlyListenerCount);
     return { title: label(info?.title), art: coverUrl(info?.thumbnail?.thumbnails?.at(-1)?.url, kind),
-      by: kind === 'album' ? label(info?.description?.split(' • ')[1]) : '',
-      details: kind === 'album' ? ['Album', year, count] : ['Artist', audience] };
+      by: kind === 'artist' ? '' : label(info?.description?.split(' • ')[1]),
+      details: { album: ['Album', year, count], artist: ['Artist', audience],
+        playlist: ['Playlist', count?.replace('track', 'song')] }[kind] };
   }
   const queue = data?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer
     ?.watchNextTabbedResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.musicQueueRenderer
@@ -80,7 +84,7 @@ function catalogueItem(data, { kind, id }) {
 }
 
 async function catalogue(item, ctx) {
-  const key = new Request(`${SITE}/_ciel/catalogue/2/${item.kind}/${item.id}`);
+  const key = new Request(`${SITE}/_ciel/catalogue/3/${item.kind}/${item.id}`);
   const cache = globalThis.caches?.default;
   const cached = await cache?.match(key);
   if (cached) return cached.json();
@@ -90,7 +94,7 @@ async function catalogue(item, ctx) {
     headers: { 'content-type': 'application/json', origin: 'https://music.youtube.com' },
     body: JSON.stringify({
       context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20251201.01.00', hl: 'en', gl: 'US' } },
-      ...(song ? { videoId: item.id } : { browseId: item.id }),
+      ...(song ? { videoId: item.id } : { browseId: item.kind === 'playlist' ? 'VL' + item.id : item.id }),
     }),
   });
   if (!response.ok) return null;
@@ -103,7 +107,7 @@ async function catalogue(item, ctx) {
 
 async function findClip(item) {
   if (item.clip) return item.clip;
-  if (item.id.length > 128) return null;
+  if (item.kind === 'playlist' || item.id.length > 128) return null;
   const candidates = [`${CANVAS}/${item.kind}/${item.id}.mp4`];
   if (item.album) candidates.push(`${CANVAS}/album/${item.album}.mp4`);
   const signal = AbortSignal.timeout(750);
@@ -164,7 +168,7 @@ const stillImage = item => item.art || (item.kind === 'song'
 function squareCover(item) {
   const url = stillImage(item);
   const square = url
-    .replace(/^(https:\/\/\w+\.(?:googleusercontent|ggpht)\.com\/.*)=w\d+-h\d+[^/]*$/, `$1=w640-h640${item.kind === 'artist' ? '-p' : ''}-l90-rj`)
+    .replace(/^(https:\/\/\w+\.(?:googleusercontent|ggpht)\.com\/.*)=(?:w\d+-h|s)\d+[^/]*$/, `$1=w640-h640${item.kind === 'artist' ? '-p' : ''}-l90-rj`)
     .replace(/^(https:\/\/is\d+-ssl\.mzstatic\.com\/.*)\/\d+x\d+bb\.(jpg|png)$/i, '$1/640x640cc.$2');
   return { url: square, sized: square !== url || /[=/]w?640(-h|x)640/.test(url) };
 }

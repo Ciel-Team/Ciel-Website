@@ -57,7 +57,7 @@ h1 { font-size:clamp(1.7rem,min(8vw,4.4svh),2.25rem); font-weight:800; line-heig
 
 /** The app gets its ordinary deep link. The browser keeps the artwork and never auto-navigates away. */
 export function musicView(item, { appUrl, webUrl, browserUrl, androidIntent, skipApp }, escape, js) {
-  const kind = { song: 'Song', album: 'Album', artist: 'Artist' }[item.kind];
+  const kind = { song: 'Song', album: 'Album', artist: 'Artist', playlist: 'Playlist' }[item.kind];
   const art = item.art || (item.kind === 'song' ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : null);
   const image = alt => art ? `<img src="${escape(art)}" alt="${escape(alt)}" referrerpolicy="no-referrer" onerror="this.hidden=true">` : '';
   const poster = item.poster && new URL(item.poster, item.canonical);

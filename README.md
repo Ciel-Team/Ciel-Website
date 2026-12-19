@@ -49,7 +49,7 @@ Run `npm ci` and `npm test` to test the parsers (fixtures in `worker/fixtures/` 
 
 ### Shared artwork
 
-The Worker renders Open Graph and Twitter Card metadata in the first HTML response for songs, albums and artists. Ciel clients send optional `title`, `by`, public still `art`, song `album` ID and public MP4 `clip` parameters. Some browse IDs also need a `kind` hint. The player handoff uses the original route without these hints. For older links, preview crawlers can get missing metadata from the exact YouTube Music item. They also get the album, year, song count or audience. Browser navigation only looks up a missing title or cover.
+The Worker renders Open Graph and Twitter Card metadata in the first HTML response for songs, albums, artists and public playlists. Ciel clients send optional `title`, `by`, public still `art`, song `album` ID and public MP4 `clip` parameters. Some browse IDs also need a `kind` hint. The player handoff uses the original route without these hints. For older links, preview crawlers can get missing metadata from the exact YouTube Music item. They also get the album, year, song count or audience. Browser navigation only looks up a missing title or cover.
 
 Link previews in chat apps follow Spotify's format: a square 640 px cover, the title, a details line such as `Glass Animals · Dreamland · Song · 2020` and the compact `summary` card.
 

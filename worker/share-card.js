@@ -112,7 +112,7 @@ export async function renderCard(card, assets, sheet = null) {
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="48" height="48" viewBox="0 0 600 600">${image}</svg>`,
     font, cover);
   const [top, middle, bottom] = colors(sample);
-  const subtitle = card.by || ({ artist: 'Artist', album: 'Album', song: 'Song' })[card.kind];
+  const subtitle = card.by || ({ artist: 'Artist', album: 'Album', song: 'Song', playlist: 'Playlist' })[card.kind];
   const content = `
     <defs>
       <linearGradient id="tint" x1="0" y1="0" x2=".18" y2="1">

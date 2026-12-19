@@ -44,7 +44,7 @@ test('checks only the trusted web player and reports unavailable routes', async 
 });
 
 async function simulateLanding(available, hidden = false, skip = false) {
-  const response = linkLanding(new URL('https://ciel.party/playlist?list=PL123' + (skip ? '&ciel_fallback=web' : '')), 'intent://example');
+  const response = linkLanding(new URL('https://ciel.party/search?q=night' + (skip ? '&ciel_fallback=web' : '')), 'intent://example');
   const html = await response.text();
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   let scheduled, destination, launched, checked = false;
@@ -62,7 +62,7 @@ async function simulateLanding(available, hidden = false, skip = false) {
 test('nonmusic handoffs still try desktop, then web, then home when the player is unavailable', async () => {
   const web = await simulateLanding(true);
   assert.match(web.launched, /^ciel:\/\/open\?url=/);
-  assert.equal(web.destination, 'https://web.ciel.party/playlist/PL123');
+  assert.equal(web.destination, 'https://web.ciel.party/search?q=night');
   const home = await simulateLanding(false);
   assert.equal(home.destination, 'https://ciel.party/');
   const opened = await simulateLanding(true, true);
@@ -70,11 +70,11 @@ test('nonmusic handoffs still try desktop, then web, then home when the player i
   assert.equal(opened.destination, undefined);
   const webOnly = await simulateLanding(true, false, true);
   assert.equal(webOnly.launched, undefined);
-  assert.equal(webOnly.destination, 'https://web.ciel.party/playlist/PL123');
+  assert.equal(webOnly.destination, 'https://web.ciel.party/search?q=night');
 });
 
-test('a playlist browser link still navigates after the desktop prompt stopped the fallback', async () => {
-  const html = await (await linkLanding(new URL('https://ciel.party/playlist?list=PL123'), 'intent://example')).text();
+test('a search browser link still navigates after the desktop prompt stopped the fallback', async () => {
+  const html = await (await linkLanding(new URL('https://ciel.party/search?q=night'), 'intent://example')).text();
   const href = html.match(/<a id="browser" href="([^"]+)"/)[1];
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   const windowEvents = {}, documentEvents = {}, linkEvents = {};
@@ -96,7 +96,7 @@ test('a playlist browser link still navigates after the desktop prompt stopped t
   assert.equal(prevented, false);
   const target = new URL(href, 'https://ciel.party');
   assert.equal(target.pathname, '/_ciel/open-web');
-  assert.equal(target.searchParams.get('url'), 'https://ciel.party/playlist?list=PL123');
+  assert.equal(target.searchParams.get('url'), 'https://ciel.party/search?q=night');
 });
 
 test('music pages show one vertical cover, title, credits and working card controls', async () => {
