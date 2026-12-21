@@ -1,9 +1,9 @@
 (() => {
+  const script = document.currentScript; // read now: it is null once the script has finished running
   const REPO = 'https://github.com/diimhaze/ciel';
   const RELEASES = 'https://github.com/diimhaze/ciel/releases';
   const LATEST = RELEASES + '/latest';
-  const API = 'https://api.github.com/repos/diimhaze/ciel/releases?per_page=100';
-  const DESKTOP_RELEASES = 'https://github.com/diimhaze/Ciel-Desktop/releases';
+  const DESKTOP_RELEASES = 'https://github.com/diimhaze/Ciel-Web/releases';
   // A single opens as its song: the Worker's /play resolves its first track and redirects to Ciel Web.
   const playHref = item => `/play?list=${encodeURIComponent(item.play)}&album=${encodeURIComponent(item.id)}`;
   // Songs go through /play so the public link can open the installed app first.
@@ -213,16 +213,17 @@
     document.addEventListener('click', e => { if (!e.target.closest('.song-search')) close(); });
   }
 
+  // Live ribbon background (without WebGL2 the plain dark background stays). Loaded next to this script, so
+  // canvas.ciel.party, which uses ciel.party's site.js, gets it too.
+  if (document.querySelector('.site-background')) document.head.append(Object.assign(document.createElement('script'), {src: new URL('glow.js', script.src).href, defer: true}));
+
   const root = document.documentElement;
-  // Loading screen on every page load (subpages too): reveal the page once it, the fonts and the background video
-  // are ready (capped so it never sticks).
+  // Loading screen on every page load (subpages too): reveal the page once it and the fonts are ready (capped so it never sticks).
   if (root.classList.contains('is-loading')) {
     const done = () => root.classList.remove('is-loading');
-    const video = document.querySelector('.site-background video');
     const pageLoaded = new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }));
-    const videoReady = video && video.readyState < 3 ? new Promise(r => { video.addEventListener('canplay', r, { once: true }); video.addEventListener('error', r, { once: true }); }) : null;
     const minShow = new Promise(r => setTimeout(r, 500)); // long enough to read as an animation, not a flicker
-    Promise.all([pageLoaded, document.fonts?.ready, videoReady, minShow]).then(done, done);
+    Promise.all([pageLoaded, document.fonts?.ready, minShow]).then(done, done);
     setTimeout(done, 4500);
   }
 
@@ -280,20 +281,22 @@
     }
     return -1;
   }
+  // Fallback for when the Worker can't reach GitHub (it shares Cloudflare's IPs): ask GitHub from this browser,
+  // which spends the visitor's own 60 requests an hour.
+  const github = path => fetch(`https://api.github.com${path}`).then(r => {
+    if (!r.ok) throw new Error('The release feed is unavailable right now.');
+    return r.json();
+  });
+  const directReleases = () => Promise.allSettled(['Ciel', 'Ciel-Web'].map(repo => github(`/repos/diimhaze/${repo}/releases?per_page=100`))).then(results => {
+    const lists = results.filter(r => r.status === 'fulfilled' && Array.isArray(r.value)).map(r => r.value);
+    if (!lists.length) throw results[0].reason;
+    return lists.flat().sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0));
+  });
+
+  // Android/TV and desktop releases, newest first, merged and cached by the Worker (/api/releases).
   let releasesPromise;
-  async function getReleases() {
-    if (!releasesPromise) {
-      const urls = [API, 'https://api.github.com/repos/diimhaze/Ciel-Desktop/releases?per_page=100'];
-      releasesPromise = Promise.allSettled(urls.map(url => fetch(url, {headers:{Accept:'application/vnd.github+json'}}).then(r => {
-        if (!r.ok) throw new Error(`GitHub returned ${r.status}`);
-        return r.json();
-      }))).then(results => {
-        const successful = results.filter(r => r.status === 'fulfilled');
-        if (!successful.length) throw new Error('GitHub release feeds are unavailable');
-        return successful.flatMap(r => Array.isArray(r.value) ? r.value : [])
-          .sort((a,b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0));
-      });
-    }
+  function getReleases() {
+    releasesPromise ||= fetch('/api/releases').then(r => r.ok ? r.json() : Promise.reject()).catch(directReleases);
     return releasesPromise;
   }
   async function findDownload(os) {
@@ -305,7 +308,7 @@
         if (score >= 0) matches.push({release, asset, score});
       }
     }
-    matches.sort((a,b) => new Date(b.release.published_at || b.release.created_at || 0) - new Date(a.release.published_at || a.release.created_at || 0) || b.score-a.score);
+    matches.sort((a,b) => new Date(b.release.published_at || 0) - new Date(a.release.published_at || 0) || b.score-a.score);
     return matches[0] || null;
   }
   const downloadButtons = [...document.querySelectorAll('[data-device-download]')];
@@ -336,7 +339,68 @@
   }
   downloadButtons.forEach(button => setDownload(button));
 
+  // Downloads (Android/TV + desktop), stars across every Ciel repo and contributors, counted and cached by the Worker.
+  let statsPromise;
+  const siteStats = () => (statsPromise ||= fetch('/api/stats').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(async (t = {}) => {
+    // Fallback per number, as above; the built-in avatars already cover the contributors.
+    t.downloads ??= await getReleases().then(list => list.reduce((sum, r) => sum + (r.assets || []).reduce((n, a) => n + (a.download_count || 0), 0), 0)).catch(() => undefined);
+    t.stars ??= await github('/users/diimhaze/repos?per_page=100').then(repos => repos.filter(r => /^ciel/i.test(r.name)).reduce((n, r) => n + (r.stargazers_count || 0), 0)).catch(() => undefined);
+    return t;
+  }));
+
+  // Homepage stats: the same numbers as the README badges, drawn in the site's own style.
+  const stats = document.querySelector('[data-stats]');
+  if (stats) {
+    const fmt = new Intl.NumberFormat('en', {notation:'compact', maximumFractionDigits:1});
+    const show = (name, promise) => {
+      const el = stats.querySelector(`[data-stat="${name}"]`);
+      promise.then(n => { if (!Number.isFinite(n)) throw 0; el.textContent = fmt.format(n); el.closest('.stat').hidden = false; })
+        .catch(() => { el.closest('.stat').hidden = true; });
+    };
+    show('downloads', siteStats().then(t => t.downloads));
+    show('stars', siteStats().then(t => t.stars));
+    // Everyone listening on Android, desktop and the web. The server caches the count for 15s; refresh while the tab is visible.
+    const live = () => fetch('https://listen.ciel.party/api/stats/live').then(r => r.json()).then(d => {
+      const stat = stats.querySelector('[data-stat="listening"]').closest('.stat');
+      stat.title = `Android ${d.android ?? 0} · Desktop ${d.pc ?? 0} · Web ${d.browser ?? 0}`;
+      return d.online;
+    });
+    show('listening', live());
+    setInterval(() => { if (!document.hidden) show('listening', live()); }, 30000);
+  }
+
+  // Contributor avatars: the ones built into the page (including fork contributors GitHub does not list) plus anyone
+  // GitHub lists for the public repo, newest on the right.
+  document.querySelectorAll('[data-contributors]').forEach(stack => {
+    siteStats().then(({ contributors = [] }) => {
+      const have = new Set([...stack.querySelectorAll('[data-login]')].map(a => a.dataset.login));
+      contributors.filter(p => !have.has(p.login)).forEach(p => {
+        const a = document.createElement('a');
+        a.href = `https://github.com/${encodeURIComponent(p.login)}`;
+        a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.title = p.login; a.dataset.login = p.login; a.setAttribute('aria-label', `${p.login} on GitHub`);
+        const img = new Image(40, 40);
+        img.src = `${p.avatar}&s=80`; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+        a.append(img);
+        stack.prepend(a); // row-reverse: prepending puts it on the right
+      });
+    }).catch(() => {});
+  });
+
   function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  // Release bodies are short Markdown: headings and bullet lists. Drop the workflow's marker comment and commit line.
+  const inline = s => escapeHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+  function notesHtml(md) {
+    let html = '', list = false;
+    for (const line of md.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).map(l => l.trim())) {
+      if (!line || /^Commit: [0-9a-f]{7,40}$/i.test(line)) continue;
+      const item = line.match(/^[-*] (.*)/), head = line.match(/^#{1,6} (.*)/);
+      if (list && !item) { html += '</ul>'; list = false; }
+      if (item) { if (!list) { html += '<ul>'; list = true; } html += `<li>${inline(item[1])}</li>`; }
+      else html += head ? `<h4>${inline(head[1])}</h4>` : `<p>${inline(line)}</p>`;
+    }
+    return list ? html + '</ul>' : html;
+  }
   function dateLabel(value) {
     if (!value) return 'Date unavailable';
     return new Date(value).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
@@ -348,33 +412,13 @@
       releaseList.innerHTML = releases.map(release => {
         const assets = (release.assets || []).map(asset => `<a class="asset-link" href="${escapeHtml(asset.browser_download_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(asset.name)} <span class="muted">· ${(asset.size/1048576).toFixed(1)} MB</span></a>`).join('');
         const kinds = (release.assets || []).some(a => /\.apk$|\.exe$|\.msi$|\.dmg$|\.appimage$|\.deb$|\.rpm$/i.test(a.name)) ? 'App build' : 'Resources';
-        const badge = release.prerelease ? 'Pre-release' : (release.draft ? 'Draft' : kinds);
-        const body = (release.body || '').trim().slice(0,520);
-        return `<article class="release-card"><div class="release-top"><div><h3>${escapeHtml(release.name || release.tag_name)}</h3><p>${escapeHtml(release.tag_name)} · ${dateLabel(release.published_at || release.created_at)}</p></div><span class="tag">${escapeHtml(badge)}</span></div>${body ? `<p>${escapeHtml(body)}${(release.body || '').length>520?'…':''}</p>` : ''}<div class="asset-list">${assets || '<span class="muted">No binary assets attached.</span>'}</div><p><a href="${escapeHtml(release.html_url)}" target="_blank" rel="noopener noreferrer">Release notes on GitHub ↗</a></p></article>`;
+        const badge = release.prerelease ? 'Pre-release' : kinds;
+        const body = notesHtml(release.body || '');
+        return `<article class="release-card"><div class="release-top"><div><h3>${escapeHtml(release.name || release.tag_name)}</h3><p>${escapeHtml(release.tag_name)} · ${dateLabel(release.published_at)}</p></div><span class="tag">${escapeHtml(badge)}</span></div>${body ? `<div class="release-notes">${body}</div>` : ''}<div class="asset-list">${assets || '<span class="muted">No binary assets attached.</span>'}</div><p><a href="${escapeHtml(release.html_url)}" target="_blank" rel="noopener noreferrer">Release notes on GitHub ↗</a></p></article>`;
       }).join('');
     }).catch(error => { releaseList.innerHTML = `<p class="muted">Could not load the release feed (${escapeHtml(error.message)}). <a href="${RELEASES}" target="_blank" rel="noopener noreferrer">Open GitHub Releases ↗</a>.</p>`; });
   }
 })();
-
-// Contributor avatars: the ones built into the page (including fork contributors GitHub does not list) plus anyone
-// GitHub lists for the public repo, newest on the right.
-document.querySelectorAll('[data-contributors]').forEach(stack => {
-  fetch('https://api.github.com/repos/diimhaze/ciel/contributors?per_page=5').then(r => r.ok ? r.json() : []).then(people => {
-    const have = new Set([...stack.querySelectorAll('[data-login]')].map(a => a.dataset.login));
-    (Array.isArray(people) ? people : [])
-      .filter(p => p && p.type === 'User' && typeof p.login === 'string' && !have.has(p.login) && /^https:\/\/avatars\.githubusercontent\.com\/u\/\d+\?v=\d+$/.test(p.avatar_url || ''))
-      .forEach(p => {
-        const a = document.createElement('a');
-        a.href = `https://github.com/${encodeURIComponent(p.login)}`;
-        a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.title = p.login; a.dataset.login = p.login; a.setAttribute('aria-label', `${p.login} on GitHub`);
-        const img = new Image(40, 40);
-        img.src = `${p.avatar_url}&s=80`; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
-        a.append(img);
-        stack.prepend(a); // row-reverse: prepending puts it on the right
-      });
-  }).catch(() => {});
-});
 
 // Hero phrase: "Music, …" cycles every 3 seconds. The heading's aria-label keeps one stable name for screen readers.
 const rotating = document.querySelector('[data-rotate]');

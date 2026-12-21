@@ -1,17 +1,21 @@
 # Search engines and AI answer engines are welcome to crawl and cite ciel.party.
+# One group for everyone: a crawler named in its own group would ignore the rules under "*".
 User-agent: Googlebot
-Allow: /
-
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: DuckDuckBot
 User-agent: OAI-SearchBot
-Allow: /
-
+User-agent: ChatGPT-User
+User-agent: GPTBot
 User-agent: ClaudeBot
-Allow: /
-
+User-agent: Claude-SearchBot
+User-agent: Claude-User
 User-agent: PerplexityBot
-Allow: /
-
+User-agent: Perplexity-User
+User-agent: Google-Extended
 User-agent: *
 Allow: /
+# App hand-off routes are not pages. The JSON APIs stay open: llms.txt lists them for agents.
+Disallow: /_ciel/
 
 Sitemap: https://ciel.party/sitemap.xml

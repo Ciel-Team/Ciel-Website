@@ -85,6 +85,69 @@ async function topSongs(request, ctx) {
   return res;
 }
 
+// GitHub data for the site (releases, download and star counts, contributors), fetched here and cached so visitors
+// never spend their own GitHub rate limit (60/hr per IP). An optional GITHUB_TOKEN secret raises the Worker's limit.
+const OWNER = "diimhaze";
+const RELEASE_REPOS = ["Ciel", "Ciel-Web"]; // Android/TV, then desktop and web
+const AVATAR = /^https:\/\/avatars\.githubusercontent\.com\/u\/\d+\?v=\d+$/;
+
+// Both repos' releases, newest first, trimmed to what the site shows. null when neither feed answered.
+export function mergeReleases(lists) {
+  if (!lists.some(Array.isArray)) return null;
+  return lists.flatMap((l) => (Array.isArray(l) ? l : []))
+    .filter((r) => !r.draft) // a token with repo access would also list drafts
+    .map((r) => ({
+      name: r.name, tag_name: r.tag_name, html_url: r.html_url, body: r.body || "", prerelease: !!r.prerelease,
+      published_at: r.published_at || r.created_at || null,
+      assets: (r.assets || []).map((a) => ({ name: a.name, size: a.size, browser_download_url: a.browser_download_url, download_count: a.download_count || 0 })),
+    }))
+    .sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0));
+}
+
+// Downloads across every release, stars across every Ciel repo, and the public repo's human contributors.
+export function siteStats(releases, repos, people) {
+  const body = {};
+  // shortcut: counts each repo's newest 100 releases; page through them once there are more.
+  if (releases) body.downloads = releases.reduce((sum, r) => sum + r.assets.reduce((n, a) => n + a.download_count, 0), 0);
+  if (Array.isArray(repos)) body.stars = repos.filter((r) => /^ciel/i.test(r.name)).reduce((n, r) => n + (r.stargazers_count || 0), 0);
+  body.contributors = (Array.isArray(people) ? people : [])
+    .filter((p) => p?.type === "User" && typeof p.login === "string" && p.login.toLowerCase() !== "codex" && AVATAR.test(p.avatar_url || ""))
+    .map((p) => ({ login: p.login, avatar: p.avatar_url }));
+  return body;
+}
+
+const gh = (env, path) => fetch(`https://api.github.com${path}`, {
+  headers: { accept: "application/vnd.github+json", "user-agent": "ciel-site", ...(env.GITHUB_TOKEN ? { authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}) },
+}).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const releaseFeeds = (env) => Promise.all(RELEASE_REPOS.map((repo) => gh(env, `/repos/${OWNER}/${repo}/releases?per_page=100`)));
+
+// Serves build() as JSON from the edge cache. Only complete answers are cached, so a GitHub hiccup is retried next visit.
+async function cachedJson(request, ctx, maxAge, build) {
+  const key = new Request(new URL(new URL(request.url).pathname, request.url));
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const { body, complete } = await build();
+  const res = new Response(JSON.stringify(body), {
+    status: body ? 200 : 502,
+    headers: { "content-type": "application/json", "cache-control": complete ? `public, max-age=${maxAge}` : "no-store" },
+  });
+  if (complete) ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+const releasesApi = (request, env, ctx) => cachedJson(request, ctx, 600, async () => {
+  const lists = await releaseFeeds(env);
+  return { body: mergeReleases(lists), complete: lists.every(Array.isArray) };
+});
+
+const statsApi = (request, env, ctx) => cachedJson(request, ctx, 3600, async () => {
+  const [lists, repos, people] = await Promise.all([
+    releaseFeeds(env), gh(env, `/users/${OWNER}/repos?per_page=100`), gh(env, `/repos/${OWNER}/ciel/contributors?per_page=10`),
+  ]);
+  const body = siteStats(mergeReleases(lists), repos, people);
+  return { body, complete: lists.every(Array.isArray) && Array.isArray(repos) && Array.isArray(people) };
+});
+
 // Homepage search suggestions (the form itself submits to web.ciel.party/search).
 const VIDEO = /^[\w-]{11}$/;
 const PLAYLIST = /^VL[\w-]+$/;
@@ -204,6 +267,8 @@ export default {
       return Response.redirect(target || "https://ciel.party/", 302);
     }
     if (path === "/api/top-songs") return topSongs(request, ctx);
+    if (path === "/api/stats") return statsApi(request, env, ctx);
+    if (path === "/api/releases") return releasesApi(request, env, ctx);
     if (path === "/api/suggest") return suggest(request, url, ctx);
     if (path === "/play") return play(url, ctx);
     if (LINK.test(path)) {
@@ -215,7 +280,7 @@ export default {
       const android = /Android/i.test(request.headers.get("user-agent") || "");
       destination = android
         ? "https://github.com/diimhaze/Ciel/releases/latest"
-        : "https://github.com/diimhaze/Ciel-Desktop/releases/latest";
+        : "https://github.com/diimhaze/Ciel-Web/releases/latest";
     }
     else if (path === "/web-player") destination = "https://web.ciel.party/";
     else if (path === "/extension") destination = new URL("/app.html", url).toString();

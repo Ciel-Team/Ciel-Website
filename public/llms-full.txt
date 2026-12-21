@@ -18,7 +18,9 @@ Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where 
 
 - [Ciel Web](https://web.ciel.party): the Ciel player in a browser
 - [Source code](https://github.com/diimhaze/ciel): GitHub repository, issues and build instructions
-- [Latest release](https://github.com/diimhaze/ciel/releases/latest): download installers
+- [Latest release](https://github.com/diimhaze/ciel/releases/latest): Android and Android TV builds
+- [Desktop releases](https://github.com/diimhaze/Ciel-Web/releases/latest): Windows, macOS and Linux installers
+- [Ciel Canvas](https://canvas.ciel.party/): add a looping video to a song
 - [Ko-fi](https://ko-fi.com/diimhaze): support Haze
 
 ## Optional
@@ -26,11 +28,13 @@ Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where 
 - [Full text](https://ciel.party/llms-full.txt): this file plus the main content of every page, as Markdown
 
 - [Top songs API](https://ciel.party/api/top-songs): JSON list of the 20 most-played songs in the US from Apple Music's public chart (title, artist, art), cached for 6 hours
+- [Releases API](https://ciel.party/api/releases): JSON list of every published Ciel release for Android, Android TV and desktop, newest first (name, tag_name, published_at, prerelease, body, assets with download URLs and counts), cached for 10 minutes
+- [Stats API](https://ciel.party/api/stats): JSON totals: downloads across all releases, GitHub stars across Ciel repositories, and contributors, cached for 1 hour
 - [Song suggestions API](https://ciel.party/api/suggest?q=radiohead): JSON list of the top 6 songs, albums and playlists for a query (kind, id, title, sub, art); open songs at https://ciel.party/play?v={id}, albums at https://web.ciel.party/album/{id} and playlists at https://web.ciel.party/playlist/{id}
 
 ---
 
-# Ciel — Free, Open-Source Music Player for Android and Web
+# Ciel - Free, Open-Source Music Player for Android and Web
 
 Source: https://ciel.party/
 
@@ -124,9 +128,13 @@ Get Ciel
 
 ### Find the build for your device.
 
-We’ll check GitHub Releases and choose a matching installer when one is published.
-
 Checking published releases…
+
+Community
+
+### Stay in the loop.
+
+Follow development, meet other listeners, and share feedback with the project.
 
 Support independent software
 
@@ -136,7 +144,7 @@ Star the repository, support Haze on Ko-fi, or join the contributors and help sh
 
 ---
 
-# Ciel Docs — Install and Build Ciel on Every Platform
+# Ciel Docs - Install and Build Ciel on Every Platform
 
 Source: https://ciel.party/docs/
 
@@ -180,7 +188,7 @@ Ciel's source, issue tracker, build instructions and project notes live in the C
 
 ---
 
-# Ciel Browser Extension Docs — Build, Package, Connect
+# Ciel Browser Extension Docs - Build, Package, Connect
 
 Source: https://ciel.party/addon-docs/
 
@@ -242,7 +250,7 @@ For implementation details and changes to the extension contract, use the Ciel r
 
 ---
 
-# Ciel Releases — Download the Latest Ciel App Builds
+# Ciel Releases - Download the Latest Ciel App Builds
 
 Source: https://ciel.party/releases/
 
@@ -262,7 +270,7 @@ Loading public releases…
 
 ---
 
-# Privacy Policy — How the Ciel Music Player Handles Data
+# Privacy Policy - How the Ciel Music Player Handles Data
 
 Source: https://ciel.party/privacy/
 
@@ -446,7 +454,7 @@ For questions about these terms, open an issue in the Ciel repository issue trac
 
 ---
 
-# Ciel License — GPL-3.0 Free and Open-Source Software
+# Ciel License - GPL-3.0 Free and Open-Source Software
 
 Source: https://ciel.party/license/
 

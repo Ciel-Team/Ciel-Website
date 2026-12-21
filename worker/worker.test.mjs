@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseFirstTrack, parseSuggestions, parseTopSongs } from "./worker.js";
+import { mergeReleases, parseFirstTrack, parseSuggestions, parseTopSongs, siteStats } from "./worker.js";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -51,4 +51,22 @@ test("song suggestions carry their album from the Go to album menu", () => {
   } });
   assert.equal(parseSuggestions([song("MPREb_V8RKzQSrtms")])[0].album, "MPREb_V8RKzQSrtms");
   assert.equal(parseSuggestions([song('MPREb_"><x')])[0].album, undefined);
+});
+
+test("mergeReleases joins both feeds newest first, drops drafts, and trims each release", () => {
+  const rel = (tag, date, extra = {}) => ({ name: tag, tag_name: tag, html_url: `https://x/${tag}`, published_at: date, author: {}, assets: [{ name: "a.apk", size: 1, browser_download_url: "https://x/a", download_count: 3, uploader: {} }], ...extra });
+  const merged = mergeReleases([[rel("v1", "2026-01-01")], null, [rel("v3", "2026-03-01"), rel("draft", "2026-04-01", { draft: true })]]);
+  assert.deepEqual(merged.map((r) => r.tag_name), ["v3", "v1"]);
+  assert.deepEqual(Object.keys(merged[0].assets[0]), ["name", "size", "browser_download_url", "download_count"]);
+  assert.equal(merged[0].author, undefined);
+  assert.equal(mergeReleases([null, null]), null);
+});
+
+test("siteStats sums downloads and Ciel stars, and keeps only human contributors with GitHub avatars", () => {
+  const releases = [{ assets: [{ download_count: 5 }, { download_count: 2 }] }, { assets: [] }];
+  const repos = [{ name: "Ciel", stargazers_count: 4 }, { name: "ciel-addon", stargazers_count: 1 }, { name: "other", stargazers_count: 9 }];
+  const avatar = "https://avatars.githubusercontent.com/u/1?v=4";
+  const people = [{ login: "a", type: "User", avatar_url: avatar }, { login: "codex", type: "User", avatar_url: avatar }, { login: "bot", type: "Bot", avatar_url: avatar }, { login: "x", type: "User", avatar_url: "https://evil.example/a" }];
+  assert.deepEqual(siteStats(releases, repos, people), { downloads: 7, stars: 5, contributors: [{ login: "a", avatar }] });
+  assert.deepEqual(siteStats(null, null, null), { contributors: [] });
 });
