@@ -173,13 +173,16 @@ void main() {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let mx = 0, my = 0, vx = 0, vy = 0, on = 0, raf = 0, last = -1, clock = 0;
 
+  // Phones and TVs get lighter drawing; machines with a mouse keep full quality and frame rate.
+  const light = !matchMedia('(hover: hover) and (pointer: fine)').matches;
+
   const draw = dt => {
+    const dpr = light ? 1 : Math.min(devicePixelRatio || 1, 2);
     const cw = host.clientWidth || 1, ch = host.clientHeight || 1;
-    // The ribbons are soft light, so CSS pixels are enough even on high-DPI screens.
-    const bw = Math.max(1, Math.round(cw)), bh = Math.max(1, Math.round(ch));
+    const bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(ch * dpr));
     if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
-    // Half size, capped at 250k pixels so TVs and big monitors keep up with the 84 layers per pixel.
-    const scale = Math.min(0.5, Math.sqrt(250000 / (cw * ch)));
+    // The field is soft light, so half size is plenty; TVs are capped at 250k pixels to keep up with 84 layers each.
+    const scale = light ? Math.min(0.5, Math.sqrt(250000 / (cw * ch))) : 0.5;
     resizeTarget(Math.max(1, Math.round(cw * scale)), Math.max(1, Math.round(ch * scale)));
 
     // Presence fades in and out; position is lightly smoothed; velocity is its smoothed derivative.
@@ -225,8 +228,8 @@ void main() {
   const tick = now => {
     raf = 0;
     if (document.hidden || reduce.matches) return;
-    // The ribbons drift slowly: 30fps until the mouse stirs them, which also halves the glass blur work above them.
-    if (last >= 0 && !ptr.inside && on < 0.01 && now - last < 30) { raf = requestAnimationFrame(tick); return; }
+    // The ribbons drift slowly: 30fps is enough on phones and TVs, and halves the glass blur work above them.
+    if (light && last >= 0 && !ptr.inside && on < 0.01 && now - last < 30) { raf = requestAnimationFrame(tick); return; }
     const dt = last < 0 ? 0 : Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     clock = (clock + dt) % 3600;

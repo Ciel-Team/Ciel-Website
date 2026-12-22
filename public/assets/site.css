@@ -218,5 +218,3 @@ a,button,summary{-webkit-tap-highlight-color:transparent;touch-action:manipulati
 body:has(.content-shell) .site-background.has-ribbons:after{opacity:.65}
 /* TVs and very large screens: the same layout 20% bigger, so it reads from the sofa. */
 @media(min-width:1800px) and (min-height:900px){.site-header,main,.site-footer{zoom:1.2}}
-/* Visitors who turn transparency off get the same material opaque: lit edges, no see-through. */
-@media (prefers-reduced-transparency:reduce){.site-header:before,.hero-shell,.feature-card,.panel,.cta,.release-card,.faq,body .canvas-card,.toc,.callout,.notice,.prose pre,.song-search:before,.song-suggest,.community-card,.canvas-link,.stats,.gh-glass,.nav-links.open{background:#1b1c26;-webkit-backdrop-filter:none;backdrop-filter:none}}
