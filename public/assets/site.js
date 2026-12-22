@@ -10,11 +10,19 @@
   const songHref = s => `/play?v=${encodeURIComponent(s.id)}${s.album ? `&album=${encodeURIComponent(s.album)}` : ''}&q=${encodeURIComponent(s.title)}`;
   const navToggle = document.querySelector('[data-nav-toggle]');
   const navLinks = document.querySelector('[data-nav-links]');
-  navToggle?.addEventListener('click', () => {
-    const open = navLinks?.classList.toggle('open') ?? false;
-    navToggle.setAttribute('aria-expanded', String(open));
-  });
-  navLinks?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => navLinks.classList.remove('open')));
+  if (navToggle && navLinks) {
+    const setNav = open => {
+      navLinks.classList.toggle('open', open);
+      navToggle.setAttribute('aria-expanded', String(open));
+      navToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+      navToggle.textContent = open ? '✕' : '☰';
+    };
+    navToggle.addEventListener('click', () => setNav(!navLinks.classList.contains('open')));
+    navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setNav(false)));
+    // A tap anywhere else or Escape closes the menu too. pointerdown, because iOS sends no click for plain areas.
+    document.addEventListener('pointerdown', e => { if (navLinks.classList.contains('open') && !e.target.closest('.nav-links,[data-nav-toggle]')) setNav(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && navLinks.classList.contains('open')) { setNav(false); navToggle.focus({ preventScroll: true }); } });
+  }
   // Cover field: 9 covers scattered over a hidden grid (one per cell, so none overlap), dealt out from the centre.
   // Every load and every shuffle shows a different random 9 from the pool (top 20 songs). Without JS the plain 3x3 grid stays.
   const coverField = document.querySelector('.cover-grid');

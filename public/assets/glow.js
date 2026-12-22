@@ -174,12 +174,13 @@ void main() {
   let mx = 0, my = 0, vx = 0, vy = 0, on = 0, raf = 0, last = -1, clock = 0;
 
   const draw = dt => {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
     const cw = host.clientWidth || 1, ch = host.clientHeight || 1;
-    const bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(ch * dpr));
+    // The ribbons are soft light, so CSS pixels are enough even on high-DPI screens.
+    const bw = Math.max(1, Math.round(cw)), bh = Math.max(1, Math.round(ch));
     if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
-    // The field is soft light, so half the CSS size is plenty even on high-DPI screens (4x fewer pixels at DPR 2).
-    resizeTarget(Math.max(1, Math.round(cw / 2)), Math.max(1, Math.round(ch / 2)));
+    // Half size, capped at 250k pixels so TVs and big monitors keep up with the 84 layers per pixel.
+    const scale = Math.min(0.5, Math.sqrt(250000 / (cw * ch)));
+    resizeTarget(Math.max(1, Math.round(cw * scale)), Math.max(1, Math.round(ch * scale)));
 
     // Presence fades in and out; position is lightly smoothed; velocity is its smoothed derivative.
     const present = ptr.inside ? 1 : 0;
@@ -224,6 +225,8 @@ void main() {
   const tick = now => {
     raf = 0;
     if (document.hidden || reduce.matches) return;
+    // The ribbons drift slowly: 30fps until the mouse stirs them, which also halves the glass blur work above them.
+    if (last >= 0 && !ptr.inside && on < 0.01 && now - last < 30) { raf = requestAnimationFrame(tick); return; }
     const dt = last < 0 ? 0 : Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     clock = (clock + dt) % 3600;
