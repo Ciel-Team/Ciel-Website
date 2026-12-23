@@ -6,7 +6,7 @@ Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where 
 
 ## Pages
 
-- [Home](https://ciel.party/): what Ciel is, the device-aware download and common questions
+- [Home](https://ciel.party/): what Ciel is, short recordings of Ciel on Android, desktop and Android TV, the device-aware download and common questions
 - [Docs](https://ciel.party/docs/): supported platforms, Android and Android TV builds, Ciel Web and Electron desktop installers
 - [Add-on docs](https://ciel.party/addon-docs/): building and packaging the Ciel browser extension (WXT, Manifest V3, Chromium and Firefox)
 - [Releases](https://ciel.party/releases/): every published Ciel release and its files, from GitHub Releases
@@ -19,7 +19,7 @@ Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where 
 - [Ciel Web](https://web.ciel.party): the Ciel player in a browser
 - [Source code](https://github.com/diimhaze/ciel): GitHub repository, issues and build instructions
 - [Latest release](https://github.com/diimhaze/ciel/releases/latest): Android and Android TV builds
-- [Desktop releases](https://github.com/diimhaze/Ciel-Web/releases/latest): Windows, macOS and Linux installers
+- [Desktop releases](https://github.com/diimhaze/Ciel-PC/releases/latest): Windows, macOS and Linux installers
 - [Ciel Canvas](https://canvas.ciel.party/): add a looping video to a song
 - [Ko-fi](https://ko-fi.com/diimhaze): support Haze
 
@@ -43,6 +43,18 @@ A listening space by Haze & 0xsynix
 ## Music, in your element.
 
 Ciel is an open-source music player for Android, Android TV, the web and desktop. Thoughtful playback tools, a space that feels like yours, and no noise between you and the music.
+
+See it move
+
+### Ciel on every screen.
+
+Ciel looks and plays the same on an Android phone, a desktop computer and Android TV. These clips are recorded from the apps themselves.
+
+- Android
+
+- Desktop
+
+- Android TV
 
 On Ciel Web
 
@@ -280,7 +292,7 @@ Privacy
 
 What the Ciel website and apps store, what they send to connected services, and what reaches services operated for Ciel.
 
-Last updated: December 16, 2026
+Last updated: December 23, 2026
 
 ### At a glance
 
@@ -303,6 +315,10 @@ When account services are enabled and you sign in, the account server processes 
 #### Listen Together
 
 When you create or join a shared listening party, the party service receives the member identifier, device identifier, display name and optional avatar, as well as the shared queue and playback state needed to keep members in sync. Party state is held in service memory while the session is active and is removed when the party expires. Other participants can see the profile details and music information shared in that party.
+
+#### Live listener count
+
+While the Ciel Android app is open, it tells the Ciel service that one Android device is online: a random identifier created each time the app starts, the platform name and whether the app is open. It sends this about every five minutes and once when the app closes. The identifier is not tied to your account and changes on every launch. The service uses these reports only to show how many people are listening right now, by platform.
 
 #### Service logs
 

@@ -3,7 +3,7 @@
   const REPO = 'https://github.com/diimhaze/ciel';
   const RELEASES = 'https://github.com/diimhaze/ciel/releases';
   const LATEST = RELEASES + '/latest';
-  const DESKTOP_RELEASES = 'https://github.com/diimhaze/Ciel-Web/releases';
+  const DESKTOP_RELEASES = 'https://github.com/diimhaze/Ciel-PC/releases';
   // A single opens as its song: the Worker's /play resolves its first track and redirects to Ciel Web.
   const playHref = item => `/play?list=${encodeURIComponent(item.play)}&album=${encodeURIComponent(item.id)}`;
   // Songs go through /play so the public link can open the installed app first.
@@ -295,7 +295,7 @@
     if (!r.ok) throw new Error('The release feed is unavailable right now.');
     return r.json();
   });
-  const directReleases = () => Promise.allSettled(['Ciel', 'Ciel-Web'].map(repo => github(`/repos/diimhaze/${repo}/releases?per_page=100`))).then(results => {
+  const directReleases = () => Promise.allSettled(['Ciel', 'Ciel-PC', 'Ciel-Web'].map(repo => github(`/repos/diimhaze/${repo}/releases?per_page=100`))).then(results => {
     const lists = results.filter(r => r.status === 'fulfilled' && Array.isArray(r.value)).map(r => r.value);
     if (!lists.length) throw results[0].reason;
     return lists.flat().sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0));
@@ -439,3 +439,36 @@ if (rotating && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     setTimeout(() => { i = (i + 1) % phrases.length; rotating.textContent = phrases[i]; rotating.classList.remove('is-out'); }, 300);
   }, 3000);
 }
+
+// The showcase pins to the screen and its videos slide left as the page scrolls; the page moves on
+// once the last video is in view. The section is made exactly as tall as the sideways travel.
+(() => {
+  const section = document.querySelector('[data-showcase]');
+  const track = section?.querySelector('.showcase-track');
+  if (!track) return;
+  const ease = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.14;
+  let travel = 0, x = 0, target = 0, running = false;
+  const tick = () => {
+    x += (target - x) * ease;
+    if (Math.abs(target - x) < 0.5) { x = target; running = false; } else requestAnimationFrame(tick);
+    track.style.transform = `translate3d(${-x}px,0,0)`;
+  };
+  const follow = () => {
+    const top = section.getBoundingClientRect().top;
+    target = travel * Math.min(1, Math.max(0, -top / travel || 0));
+    if (!running) { running = true; requestAnimationFrame(tick); }
+  };
+  const measure = () => {
+    travel = Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
+    section.style.height = `${innerHeight + travel}px`;
+    follow();
+  };
+  addEventListener('scroll', follow, { passive: true });
+  addEventListener('resize', measure);
+  const still = ease === 1;
+  const watch = new IntersectionObserver(entries => {
+    for (const e of entries) e.isIntersecting && !still ? e.target.play().catch(() => {}) : e.target.pause();
+  }, { threshold: 0.3 });
+  track.querySelectorAll('video').forEach(v => { watch.observe(v); v.addEventListener('loadedmetadata', measure, { once: true }); });
+  measure();
+})();

@@ -88,7 +88,7 @@ async function topSongs(request, ctx) {
 // GitHub data for the site (releases, download and star counts, contributors), fetched here and cached so visitors
 // never spend their own GitHub rate limit (60/hr per IP). An optional GITHUB_TOKEN secret raises the Worker's limit.
 const OWNER = "diimhaze";
-const RELEASE_REPOS = ["Ciel", "Ciel-Web"]; // Android/TV, then desktop and web
+const RELEASE_REPOS = ["Ciel", "Ciel-PC", "Ciel-Web"]; // Android/TV, desktop, then the older Electron desktop builds
 const AVATAR = /^https:\/\/avatars\.githubusercontent\.com\/u\/\d+\?v=\d+$/;
 
 // Both repos' releases, newest first, trimmed to what the site shows. null when neither feed answered.
@@ -280,7 +280,7 @@ export default {
       const android = /Android/i.test(request.headers.get("user-agent") || "");
       destination = android
         ? "https://github.com/diimhaze/Ciel/releases/latest"
-        : "https://github.com/diimhaze/Ciel-Web/releases/latest";
+        : "https://github.com/diimhaze/Ciel-PC/releases/latest";
     }
     else if (path === "/web-player") destination = "https://web.ciel.party/";
     else if (path === "/extension") destination = new URL("/app.html", url).toString();
