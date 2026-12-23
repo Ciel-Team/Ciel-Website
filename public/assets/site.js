@@ -439,3 +439,36 @@ if (rotating && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     setTimeout(() => { i = (i + 1) % phrases.length; rotating.textContent = phrases[i]; rotating.classList.remove('is-out'); }, 300);
   }, 3000);
 }
+
+// The showcase pins to the screen and its videos slide left as the page scrolls; the page moves on
+// once the last video is in view. The section is made exactly as tall as the sideways travel.
+(() => {
+  const section = document.querySelector('[data-showcase]');
+  const track = section?.querySelector('.showcase-track');
+  if (!track) return;
+  const ease = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.14;
+  let travel = 0, x = 0, target = 0, running = false;
+  const tick = () => {
+    x += (target - x) * ease;
+    if (Math.abs(target - x) < 0.5) { x = target; running = false; } else requestAnimationFrame(tick);
+    track.style.transform = `translate3d(${-x}px,0,0)`;
+  };
+  const follow = () => {
+    const top = section.getBoundingClientRect().top;
+    target = travel * Math.min(1, Math.max(0, -top / travel || 0));
+    if (!running) { running = true; requestAnimationFrame(tick); }
+  };
+  const measure = () => {
+    travel = Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
+    section.style.height = `${innerHeight + travel}px`;
+    follow();
+  };
+  addEventListener('scroll', follow, { passive: true });
+  addEventListener('resize', measure);
+  const still = ease === 1;
+  const watch = new IntersectionObserver(entries => {
+    for (const e of entries) e.isIntersecting && !still ? e.target.play().catch(() => {}) : e.target.pause();
+  }, { threshold: 0.3 });
+  track.querySelectorAll('video').forEach(v => { watch.observe(v); v.addEventListener('loadedmetadata', measure, { once: true }); });
+  measure();
+})();
