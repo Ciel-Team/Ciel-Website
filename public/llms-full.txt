@@ -19,7 +19,7 @@ Ciel includes Audio Lab (equalizer, spatial audio, 8D and reverb controls where 
 - [Ciel Web](https://web.ciel.party): the Ciel player in a browser
 - [Source code](https://github.com/diimhaze/ciel): GitHub repository, issues and build instructions
 - [Latest release](https://github.com/diimhaze/ciel/releases/latest): Android and Android TV builds
-- [Desktop releases](https://github.com/diimhaze/Ciel-Web/releases/latest): Windows, macOS and Linux installers
+- [Desktop releases](https://github.com/diimhaze/Ciel-PC/releases/latest): Windows, macOS and Linux installers
 - [Ciel Canvas](https://canvas.ciel.party/): add a looping video to a song
 - [Ko-fi](https://ko-fi.com/diimhaze): support Haze
 

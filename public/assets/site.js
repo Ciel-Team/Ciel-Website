@@ -3,7 +3,7 @@
   const REPO = 'https://github.com/diimhaze/ciel';
   const RELEASES = 'https://github.com/diimhaze/ciel/releases';
   const LATEST = RELEASES + '/latest';
-  const DESKTOP_RELEASES = 'https://github.com/diimhaze/Ciel-Web/releases';
+  const DESKTOP_RELEASES = 'https://github.com/diimhaze/Ciel-PC/releases';
   // A single opens as its song: the Worker's /play resolves its first track and redirects to Ciel Web.
   const playHref = item => `/play?list=${encodeURIComponent(item.play)}&album=${encodeURIComponent(item.id)}`;
   // Songs go through /play so the public link can open the installed app first.
@@ -295,7 +295,7 @@
     if (!r.ok) throw new Error('The release feed is unavailable right now.');
     return r.json();
   });
-  const directReleases = () => Promise.allSettled(['Ciel', 'Ciel-Web'].map(repo => github(`/repos/diimhaze/${repo}/releases?per_page=100`))).then(results => {
+  const directReleases = () => Promise.allSettled(['Ciel', 'Ciel-PC', 'Ciel-Web'].map(repo => github(`/repos/diimhaze/${repo}/releases?per_page=100`))).then(results => {
     const lists = results.filter(r => r.status === 'fulfilled' && Array.isArray(r.value)).map(r => r.value);
     if (!lists.length) throw results[0].reason;
     return lists.flat().sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0));

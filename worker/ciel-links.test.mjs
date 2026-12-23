@@ -190,7 +190,7 @@ test('the site serves handoffs for every shared link and rejects unsafe web redi
   const play = await worker.fetch(new Request('https://ciel.party/play?v=abcdefghijk'), env, {});
   assert.equal(play.headers.get('location'), 'https://ciel.party/watch?v=abcdefghijk');
   const desktop = await worker.fetch(new Request('https://ciel.party/download'), env, {});
-  assert.equal(desktop.headers.get('location'), 'https://github.com/diimhaze/Ciel-Web/releases/latest');
+  assert.equal(desktop.headers.get('location'), 'https://github.com/diimhaze/Ciel-PC/releases/latest');
   const android = await worker.fetch(new Request('https://ciel.party/download', { headers: { 'user-agent': 'Android' } }), env, {});
   assert.equal(android.headers.get('location'), 'https://github.com/diimhaze/Ciel/releases/latest');
   const home = await worker.fetch(new Request('https://ciel.party/'), env, {});
